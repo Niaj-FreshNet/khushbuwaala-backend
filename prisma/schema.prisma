@@ -343,7 +343,7 @@ model Order {
 
   orderItemCosts OrderItemCost[]
 
-  consignmentId  Int?    @unique
+  consignmentId  Int?    // Unique only when set: partial unique index `consignmentId_1` in MongoDB (filter: consignmentId is a number). Prisma cannot describe a partial index, so no @unique here (db push would rebuild it as a plain unique index, which fails on the many empty values).
   trackingCode   String?
   trackingLink   String?
   deliveryCharge Float?  @default(0)
@@ -418,7 +418,7 @@ model Payment {
   provider PaymentProvider
   status   PaymentState    @default(INITIATED)
 
-  gatewayPaymentId String? @unique
+  gatewayPaymentId String? // Unique only when set: partial unique index `gatewayPaymentId_1` in MongoDB (filter: gatewayPaymentId is a string). Prisma cannot describe a partial index, so no @unique here (db push would rebuild it as a plain unique index, which fails on the many empty values).
   gatewayTrxId     String?
   gatewayInvoice   String?
   gatewayStatus    String?
@@ -451,7 +451,7 @@ model Discount {
   productId String? @db.ObjectId
   variantId String? @db.ObjectId
 
-  code  String? @unique
+  code  String? // Unique only when set: partial unique index `code_1` in MongoDB (filter: code is a string). Prisma cannot describe a partial index, so no @unique here (db push would rebuild it as a plain unique index, which fails on the many empty values).
   type  String
   value Float
 

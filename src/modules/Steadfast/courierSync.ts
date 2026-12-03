@@ -200,7 +200,7 @@ const findOrderForParcel = async (parcel: { invoice?: string; consignment_id?: n
     }
   }
   if (parcel.consignment_id) {
-    const o = await prisma.order.findUnique({ where: { consignmentId: Number(parcel.consignment_id) }, select: { id: true } });
+    const o = await prisma.order.findFirst({ where: { consignmentId: Number(parcel.consignment_id) }, select: { id: true } });
     if (o) return o.id;
   }
   return null;

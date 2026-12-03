@@ -54,7 +54,7 @@ export const DiscountServices = {
     }
 
     if (code) {
-      const exists = await prisma.discount.findUnique({ where: { code } });
+      const exists = await prisma.discount.findFirst({ where: { code } });
       if (exists) throw new AppError(httpStatus.BAD_REQUEST, "Discount code already exists");
     }
 
@@ -212,7 +212,7 @@ export const DiscountServices = {
     let codedDiscount: Discount | null = null;
 
     if (normalizedCode) {
-      codedDiscount = await prisma.discount.findUnique({
+      codedDiscount = await prisma.discount.findFirst({
         where: { code: normalizedCode },
       });
 
@@ -370,7 +370,7 @@ export const DiscountServices = {
   async consumeDiscountUsageByCode(tx: Prisma.TransactionClient, code: string, orderId: string) {
     const normalizedCode = code.trim().toUpperCase();
 
-    const discount = await tx.discount.findUnique({
+    const discount = await tx.discount.findFirst({
       where: { code: normalizedCode },
     });
 
