@@ -87,3 +87,11 @@ Admin app lives in `D:\Projects\khushbuwaala\khushbuwaala-admin`. Tracking docs:
 - `modules/Storefront`: owner-editable content (`storefront_settings`); `storefront.settings.ts` validates every save.
 - Cart: a guest row is found only by its id (never by "no user"); cart rows are changed only by their owner or staff.
 - Meta purchase event: `utils/metaPurchase.ts` (pure, tested); refusals are logged.
+
+## Customer messages (2026-12-04)
+- `modules/Messaging`: `defaults.ts` (default templates `<event>.<channel>`, variables per event, default settings), `render.ts` (pure: placeholders, text→email HTML, SMS length, phone/email cleaning, channel choice, quiet hours; tests in `tests/messaging.test.ts`), `providers.ts` (Gmail, SMS gateway `SMS_PROVIDER`=bulksmsbd|http, WhatsApp Cloud API `WA_PHONE_NUMBER_ID`/`WA_ACCESS_TOKEN` with approved templates), `service.ts`, `routes.ts` (`/api/messages`).
+- An edited template in `message_templates` always wins over the code default; `DELETE` puts the default back. Settings in `message_settings` key `main`.
+- Events queue `message_logs` rows (deduped by `dedupeKey` `order:<id>:<event>:<CH>`); the sender (production only; `MESSAGES_ENABLED=0` stops it) runs every minute and sends only if the order still has that status. SMS/WhatsApp without a provider become MANUAL (one click in the admin outbox). Quiet hours and daily limits from settings. Orders older than 60 days never trigger messages.
+- Call `onOrderStatus(orderId, next, previous)` wherever an order status changes, `onOrderPlaced(orderId)` when a website order is placed. Account emails go through `sendTemplatedEmail` (`helpers/emailSender/emails.ts`).
+- Review link: `/review?order=<invoice>&t=<HMAC>` (`MESSAGE_LINK_SECRET`, else the access token secret). Order reviews store the reviewer's name in `title` (as the product page form does) and in `name`, `verified: true`. Public review reads drop `email` and `orderId`.
+- Short ids: `utils/shortRef.ts` `nextRef(kind)` on create (expense, payment, stockPurchase, investorWithdrawal, discount, review, user, campaign), from 100001, counters in `counters`. New collections need a `ref` in `scripts/backfill-refs.js` (dry run by default, `--apply`; also creates the indexes).
