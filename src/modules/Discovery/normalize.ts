@@ -238,30 +238,38 @@ export const toDiscoveryDoc = (product: ProductRow, now: number = Date.now()): D
   };
 };
 
+/** labelBn / hintBn: the same in Bangla, for the shop's Bangla pages (missing when none is written) */
+type Bn = { labelBn?: string; hintBn?: string };
 export type ProductProfile = {
-  families: { id: string; label: string; hint?: string }[];
-  mainFamilies: { id: string; label: string; hint?: string }[];
-  notes: { id: string; label: string }[];
-  longevity: { id: string; label: string; hint: string } | null;
-  projection: { id: string; label: string; hint: string } | null;
-  occasions: { id: string; label: string }[];
-  times: { id: string; label: string }[];
-  seasons: { id: string; label: string }[];
+  families: ({ id: string; label: string; hint?: string } & Bn)[];
+  mainFamilies: ({ id: string; label: string; hint?: string } & Bn)[];
+  notes: ({ id: string; label: string } & Bn)[];
+  longevity: ({ id: string; label: string; hint: string } & Bn) | null;
+  projection: ({ id: string; label: string; hint: string } & Bn) | null;
+  occasions: ({ id: string; label: string } & Bn)[];
+  times: ({ id: string; label: string } & Bn)[];
+  seasons: ({ id: string; label: string } & Bn)[];
 };
 
 const pick = <T extends { id: string }>(ids: string[], list: T[]): T[] =>
   ids.map((id) => list.find((e) => e.id === id)).filter((e): e is T => Boolean(e));
 
 /** The customer-facing fragrance profile of one product (product page, cards, assistant). */
+/** Adds the Bangla label and hint (Bangla pages); they are left out when none is written. */
+const withBn = <T extends { id: string; label: string; hint?: string }>(e: T, table: BnTable) => {
+  const b = table[e.id];
+  return { ...e, ...(b ? { labelBn: b.label } : {}), ...(b?.hint ? { hintBn: b.hint } : {}) };
+};
+
 export const toProfile = (doc: DiscoveryDoc): ProductProfile => ({
-  families: pick(doc.families, FAMILIES).map(({ id, label, hint }) => ({ id, label, hint })),
-  mainFamilies: pick(doc.mainFamilies, FAMILIES).map(({ id, label, hint }) => ({ id, label, hint })),
-  notes: pick(doc.notes, NOTES).map(({ id, label }) => ({ id, label })),
-  longevity: LONGEVITY.filter((l) => l.id === doc.longevity).map(({ id, label, hint }) => ({ id, label, hint }))[0] ?? null,
-  projection: PROJECTION.filter((p) => p.id === doc.projection).map(({ id, label, hint }) => ({ id, label, hint }))[0] ?? null,
-  occasions: pick(doc.occasions, OCCASIONS).map(({ id, label }) => ({ id, label })),
-  times: pick(doc.times, TIMES).map(({ id, label }) => ({ id, label })),
-  seasons: pick(doc.seasons, SEASONS).map(({ id, label }) => ({ id, label })),
+  families: pick(doc.families, FAMILIES).map(({ id, label, hint }) => withBn({ id, label, hint }, FAMILIES_BN)),
+  mainFamilies: pick(doc.mainFamilies, FAMILIES).map(({ id, label, hint }) => withBn({ id, label, hint }, FAMILIES_BN)),
+  notes: pick(doc.notes, NOTES).map(({ id, label }) => withBn({ id, label }, NOTES_BN)),
+  longevity: LONGEVITY.filter((l) => l.id === doc.longevity).map(({ id, label, hint }) => withBn({ id, label, hint }, LONGEVITY_BN))[0] ?? null,
+  projection: PROJECTION.filter((p) => p.id === doc.projection).map(({ id, label, hint }) => withBn({ id, label, hint }, PROJECTION_BN))[0] ?? null,
+  occasions: pick(doc.occasions, OCCASIONS).map(({ id, label }) => withBn({ id, label }, OCCASIONS_BN)),
+  times: pick(doc.times, TIMES).map(({ id, label }) => withBn({ id, label }, TIMES_BN)),
+  seasons: pick(doc.seasons, SEASONS).map(({ id, label }) => withBn({ id, label }, SEASONS_BN)),
 });
 
 // ---------------------------------------------------------------------------------------------
