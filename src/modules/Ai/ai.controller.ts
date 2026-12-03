@@ -7,6 +7,7 @@ import { requireUser } from '../../utils/requestUser';
 import { AiServices } from './ai.service';
 import { AiActionServices } from './ai.actions.service';
 import { AiPulseServices } from './ai.pulse.service';
+import { AiGrowthServices } from './ai.growth.service';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
 const dayParam = (value: unknown, fallback: string): string => {
@@ -134,7 +135,24 @@ const ackAlert = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Marked as seen', await AiPulseServices.ack(idParam(req.params.id), requireUser(req)));
 });
 
+// ---- growth lists (stage 3) ----
+
+const growthView = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Growth lists', await AiGrowthServices.view(requireUser(req)));
+});
+
+const growthFollowUp = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Noted', await AiGrowthServices.recordFollowUp(req.body, requireUser(req)), httpStatus.CREATED);
+});
+
+const growthSettings = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Growth settings saved', await AiGrowthServices.saveSettings(req.body, requireUser(req)));
+});
+
 export const AiController = {
+  growthView,
+  growthFollowUp,
+  growthSettings,
   pulseInputs,
   receivePulse,
   pulseView,

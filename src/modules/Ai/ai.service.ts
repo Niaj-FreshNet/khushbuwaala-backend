@@ -11,6 +11,7 @@ import { ExpenseServices } from '../Expense/expense.service';
 import { getLastCourierSync } from '../Steadfast/courierSync';
 import { BriefingPayload, briefingPayload, postProblems, ymdMinus } from './ai.pure';
 import { AiActionServices } from './ai.actions.service';
+import { AiGrowthServices } from './ai.growth.service';
 
 const ONLINE_SOURCES = new Set(['WEBSITE']);
 
@@ -131,6 +132,8 @@ const dailyInputs = async (day: string) => {
     stockWatch(day),
     AiActionServices.workerContext(),
   ]);
+  // Counts only (no customer details): the lists themselves are in the admin panel.
+  const growth = await AiGrowthServices.summary().catch(() => null);
 
   return {
     day,
@@ -141,6 +144,7 @@ const dailyInputs = async (day: string) => {
     cohort,
     stock,
     actions,
+    growth,
     courier: {
       ordersNeedingReview: reviewCount,
       lastSync: getLastCourierSync(),

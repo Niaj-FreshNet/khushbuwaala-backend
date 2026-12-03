@@ -42,4 +42,10 @@ router.post('/actions/:id/execute', auth('SUPER_ADMIN'), AiController.executeAct
 router.post('/actions/:id/reject', auth('SUPER_ADMIN'), AiController.rejectAction);
 router.post('/actions/:id/revert', auth('SUPER_ADMIN'), AiController.revertAction);
 
+// Growth lists (calls, refills, restock, bundles). Customer details: admins only, never the worker.
+// Noting an outcome changes nothing in the shop; the settings (messages, days, bundle percent) are the Super Admin's.
+router.get('/growth', auth('ADMIN', 'SUPER_ADMIN'), AiController.growthView);
+router.post('/growth/follow-ups', auth('ADMIN', 'SUPER_ADMIN'), AiController.growthFollowUp);
+router.patch('/growth/settings', auth('SUPER_ADMIN'), AiController.growthSettings);
+
 export const AiRoutes = router;

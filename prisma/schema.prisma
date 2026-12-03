@@ -1019,3 +1019,25 @@ model AiPulse {
   @@index([at])
   @@map("ai_pulses")
 }
+
+// ---------------------------------------------------------------- Growth lists (Phase 3 stage 3)
+
+// What a person did with a row of a growth list: a call to confirm an order, a refill reminder sent on WhatsApp,
+// a restock ordered, a bundle idea kept or dismissed. The lists themselves are worked out live from the shop's data;
+// this only remembers the outcome (and, for some outcomes, keeps the row out of its list until `hideUntil`).
+// `ref`: the order id (CALL), the customer's mobile in 8801... form (REFILL), the product id (RESTOCK), "id|id" (BUNDLE).
+model AiFollowUp {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  kind      String // CALL, REFILL, RESTOCK, BUNDLE
+  ref       String
+  outcome   String
+  note      String?
+  hideUntil DateTime?
+  byId      String    @db.ObjectId
+  byName    String?
+  at        DateTime  @default(now())
+
+  @@index([kind, ref])
+  @@index([at])
+  @@map("ai_follow_ups")
+}
