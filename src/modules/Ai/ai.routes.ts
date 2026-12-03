@@ -53,4 +53,12 @@ router.get('/chats', auth('SUPER_ADMIN'), AiController.chatList);
 router.post('/chats/messages', auth('SUPER_ADMIN'), AiController.chatSend);
 router.get('/chats/:id', auth('SUPER_ADMIN'), AiController.chatGet);
 
+// AI inbox (stage 5): Messenger and Instagram chats. Reading and AI drafts: admins (drafts have a daily cap).
+// Sending a reply: the Super Admin only, and only after the Super Admin has switched sending on.
+router.get('/inbox', auth('ADMIN', 'SUPER_ADMIN'), AiController.inboxView);
+router.patch('/inbox/settings', auth('SUPER_ADMIN'), AiController.inboxSettings);
+router.get('/inbox/:id', auth('ADMIN', 'SUPER_ADMIN'), AiController.inboxThread);
+router.post('/inbox/:id/draft', auth('ADMIN', 'SUPER_ADMIN'), AiController.inboxDraft);
+router.post('/inbox/:id/reply', auth('SUPER_ADMIN'), AiController.inboxReply);
+
 export const AiRoutes = router;

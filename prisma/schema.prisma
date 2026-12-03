@@ -1071,3 +1071,45 @@ model AiChatMessage {
   @@index([role, at])
   @@map("ai_chat_messages")
 }
+
+// ---------------------------------------------------------------- AI inbox (Phase 3 stage 5)
+
+// A reply the AI drafted for a Messenger or Instagram chat. A person reads it, may change it, and sends it.
+model AiInboxDraft {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String
+  platform       String // messenger, instagram
+  lastMessageId  String? // the newest message in the chat when it was drafted
+  text           String
+  note           String? // for the shop, never sent
+  model          String
+  costUsd        Float
+  byId           String   @db.ObjectId
+  at             DateTime @default(now())
+
+  @@index([conversationId, at])
+  @@index([at])
+  @@map("ai_inbox_drafts")
+}
+
+// Every reply sent from the AI inbox (only on the Super Admin's click). Written before Meta is called, then marked
+// SENT or FAILED; never changed after that.
+model AiInboxReply {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String
+  platform       String
+  recipientId    String
+  text           String
+  draftId        String?  @db.ObjectId
+  edited         Boolean  @default(false) // the sent words differ from the draft
+  status         String // SENDING, SENT, FAILED
+  error          String?
+  metaMessageId  String?
+  byId           String   @db.ObjectId
+  byName         String?
+  at             DateTime @default(now())
+
+  @@index([conversationId, at])
+  @@index([at])
+  @@map("ai_inbox_replies")
+}

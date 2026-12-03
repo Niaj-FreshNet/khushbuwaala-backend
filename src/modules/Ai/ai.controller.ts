@@ -9,6 +9,7 @@ import { AiActionServices } from './ai.actions.service';
 import { AiPulseServices } from './ai.pulse.service';
 import { AiGrowthServices } from './ai.growth.service';
 import { AiChatServices } from './ai.chat.service';
+import { AiInboxServices } from './ai.inbox.service';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
 const dayParam = (value: unknown, fallback: string): string => {
@@ -162,7 +163,34 @@ const chatSend = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Answered', await AiChatServices.send(req.body, requireUser(req)), httpStatus.CREATED);
 });
 
+// ---- AI inbox (stage 5) ----
+
+const inboxView = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Inbox', await AiInboxServices.view(requireUser(req), req.query.fresh === '1'));
+});
+
+const inboxThread = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Chat', await AiInboxServices.thread(String(req.params.id), req.query.platform, requireUser(req)));
+});
+
+const inboxDraft = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Draft written', await AiInboxServices.draft(String(req.params.id), req.body ?? {}, requireUser(req)), httpStatus.CREATED);
+});
+
+const inboxReply = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Reply sent', await AiInboxServices.reply(String(req.params.id), req.body ?? {}, requireUser(req)), httpStatus.CREATED);
+});
+
+const inboxSettings = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Inbox settings saved', await AiInboxServices.saveSettings(req.body ?? {}, requireUser(req)));
+});
+
 export const AiController = {
+  inboxView,
+  inboxThread,
+  inboxDraft,
+  inboxReply,
+  inboxSettings,
   chatList,
   chatGet,
   chatSend,

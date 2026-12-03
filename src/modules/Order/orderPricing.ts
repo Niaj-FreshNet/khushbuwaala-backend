@@ -12,8 +12,8 @@ import AppError from '../../errors/AppError';
  *  - delivery: ৳60 inside Dhaka, ৳120 outside; free when (subtotal − coupon) ≥ ৳1000.
  */
 export const FREE_SHIPPING_MIN = 1000;
-const SHIPPING_INSIDE_DHAKA = 60;
-const SHIPPING_OUTSIDE_DHAKA = 120;
+export const SHIPPING_INSIDE_DHAKA = 60;
+export const SHIPPING_OUTSIDE_DHAKA = 120;
 
 type Line = { productId: string; variantId?: string | null; size?: number | null; unit?: string | null; quantity: number };
 
