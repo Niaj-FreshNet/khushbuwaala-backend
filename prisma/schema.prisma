@@ -970,3 +970,52 @@ model AiSetting {
 
   @@map("ai_settings")
 }
+
+// ---------------------------------------------------------------- AI watchdog (Phase 3 stage 2)
+
+enum AiAlertStatus {
+  OPEN
+  ACKED // someone pressed "Seen it"; it stays quiet until it clears or gets worse
+  CLEARED // the condition was gone at a later check
+}
+
+// One row per condition the watchdog found (unique `key`, for example "STOCK_NONE:<productId>"). Seen again: updated,
+// not duplicated. Information only: an alert never changes anything.
+model AiAlert {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  key         String        @unique
+  code        String // its first word is the check that found it: SITE, ADS, ORDERS, PAYMENTS, STOCK, MESSENGER, COURIER, ACTIONS
+  severity    String // INFO, WARN, CRITICAL
+  title       String
+  detail      String?
+  status      AiAlertStatus @default(OPEN)
+  firstSeenAt DateTime      @default(now())
+  lastSeenAt  DateTime      @default(now())
+  seenCount   Int           @default(1)
+  ackedById   String?       @db.ObjectId
+  ackedByName String?
+  ackedAt     DateTime?
+  clearedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+  @@index([lastSeenAt])
+  @@map("ai_alerts")
+}
+
+// One row per watchdog check (every 2 hours in the day): the figures it saw and its short note. Kept 60 days.
+model AiPulse {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  at         DateTime @default(now())
+  day        String
+  figures    Json
+  note       String?
+  model      String?
+  costUsd    Float?
+  problems   Json?
+  alertCount Int      @default(0)
+
+  @@index([at])
+  @@map("ai_pulses")
+}

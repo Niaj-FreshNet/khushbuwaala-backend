@@ -56,6 +56,12 @@ Admin app lives in `D:\Projects\khushbuwaala\khushbuwaala-admin`. Tracking docs:
 - Env: `META_ADS_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, `META_CAMPAIGN_ALLOWLIST` (comma separated), `AI_USD_BDT_RATE` (taka per dollar until one is saved in the settings), `AI_ACTIONS_ENABLED` (`0` = off). Without the three META values ad actions show "not set up" and cannot run.
 - `daily-inputs` also returns `cohort` (website orders placed 7-36 days ago: delivered, lost, profit) and `stock` (per product: stock vs 30-day use).
 
+## AI watchdog: live alerts (Phase 3 stage 2, 2026-12-03)
+- The worker checks every 2 hours, 11:00 to 23:00 Dhaka (`scripts/pulse.py`). It decides the alerts by fixed rules; the backend only stores them. `modules/Ai/ai.pulse.pure.ts` (what a check may send, alert status moves; tested in `tests/aiPulse.test.ts`) and `ai.pulse.service.ts`.
+- Models: `AiAlert` (unique `key` = one real-world condition, `CODE` or `CODE:part`; status OPEN -> ACKED ("Seen it") -> CLEARED; a cleared key seen again reopens; an ACKED one reopens only if its severity rises) and `AiPulse` (one row per check: figures, Haiku note, cost, problems; kept 60 days).
+- Clearing: an open or seen alert clears when a check whose `checked` list includes its family (the first word of the code: SITE, ADS, ORDERS, PAYMENTS, STOCK, COURIER, ACTIONS, MESSENGER, WATCH) no longer sends it. A family the worker could not read is left out of `checked`, so a failed read clears nothing.
+- Routes: worker (`x-ai-key`) `GET /api/ai/worker/pulse-inputs` (today so far: website orders vs the same time on the last 7 days, unbooked website orders by age, online payments of the last 7 days, stock sold with no stock / under 3 days left, courier sync and review count, action cards waiting or expiring; counts and product names only) and `POST /api/ai/worker/pulse`. Admin `GET /api/ai/pulse` and `POST /api/ai/alerts/:id/ack` (ADMIN, SUPER_ADMIN). The worker key cannot mark an alert as seen.
+
 ## Storefront-facing modules (2026-11-23)
 - `modules/Discovery`: shop search/filters from an in-memory list (60 s, refreshed after product writes); taxonomy in `taxonomy.ts`. Public: `/api/discover`, `/suggest`, `/similar/:slug`, `/sitemap`.
 - `modules/Wishlist`: signed-in user only; unique (userId, productId).

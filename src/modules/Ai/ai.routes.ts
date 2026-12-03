@@ -13,6 +13,9 @@ router.get('/worker/briefings/:day', aiKeyAuth, AiController.workerBriefing);
 // The worker may propose actions and read what became of them. It can never approve or execute one.
 router.post('/worker/actions', aiKeyAuth, AiController.stageActions);
 router.get('/worker/actions', aiKeyAuth, AiController.workerActions);
+// The watchdog (every 2 hours): read today so far, send the alerts it found. Alerts are information only.
+router.get('/worker/pulse-inputs', aiKeyAuth, AiController.pulseInputs);
+router.post('/worker/pulse', aiKeyAuth, AiController.receivePulse);
 
 // The admin panel's "AI Daily Briefing" tab.
 router.get('/briefings', auth('ADMIN', 'SUPER_ADMIN'), AiController.listBriefings);
@@ -23,6 +26,10 @@ router.patch('/tasks/:id', auth('ADMIN', 'SUPER_ADMIN'), AiController.updateTask
 router.patch('/briefings/:id/page-post', auth('SUPER_ADMIN'), AiController.editPost);
 router.post('/briefings/:id/page-post/skip', auth('SUPER_ADMIN'), AiController.skipPost);
 router.post('/briefings/:id/page-post/publish', auth('SUPER_ADMIN'), AiController.publishPost);
+
+// The watchdog's latest check and its alerts. Any admin may mark an alert as seen.
+router.get('/pulse', auth('ADMIN', 'SUPER_ADMIN'), AiController.pulseView);
+router.post('/alerts/:id/ack', auth('ADMIN', 'SUPER_ADMIN'), AiController.ackAlert);
 
 // AI actions. Reading: admins. Approving, rejecting, undoing and settings: the Super Admin only.
 router.get('/actions', auth('ADMIN', 'SUPER_ADMIN'), AiController.listActions);

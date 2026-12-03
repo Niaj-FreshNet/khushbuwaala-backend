@@ -6,6 +6,7 @@ import AppError from '../../errors/AppError';
 import { requireUser } from '../../utils/requestUser';
 import { AiServices } from './ai.service';
 import { AiActionServices } from './ai.actions.service';
+import { AiPulseServices } from './ai.pulse.service';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
 const dayParam = (value: unknown, fallback: string): string => {
@@ -115,7 +116,29 @@ const revertAction = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Undone', await AiActionServices.revert(idParam(req.params.id), requireUser(req)));
 });
 
+// ---- the watchdog: the worker reads today so far and sends what it found; admins see it and mark alerts seen ----
+
+const pulseInputs = catchAsync(async (_req: Request, res: Response) => {
+  ok(res, 'Today so far', await AiPulseServices.pulseInputs());
+});
+
+const receivePulse = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Pulse saved', await AiPulseServices.receivePulse(req.body), httpStatus.CREATED);
+});
+
+const pulseView = catchAsync(async (_req: Request, res: Response) => {
+  ok(res, 'Pulse', await AiPulseServices.view());
+});
+
+const ackAlert = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Marked as seen', await AiPulseServices.ack(idParam(req.params.id), requireUser(req)));
+});
+
 export const AiController = {
+  pulseInputs,
+  receivePulse,
+  pulseView,
+  ackAlert,
   dailyInputs,
   pushBriefing,
   workerBriefing,

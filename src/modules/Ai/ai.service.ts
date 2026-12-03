@@ -15,7 +15,7 @@ import { AiActionServices } from './ai.actions.service';
 const ONLINE_SOURCES = new Set(['WEBSITE']);
 
 /** Orders placed in a Dhaka date range, by channel and status. Totals only: no customer details. */
-const ordersByChannel = async (from: string, to: string) => {
+export const ordersByChannel = async (from: string, to: string) => {
   const rows = await prisma.order.groupBy({
     by: ['orderSource', 'status'],
     where: { orderTime: { gte: dhakaDayStart(from), lte: dhakaDayEnd(to) } },
@@ -75,7 +75,7 @@ const settledCohort = async (day: string) => {
 };
 
 /** Stock against the last 30 days of sales, per product (stock is kept per product in its liquid unit, ml or gm). */
-const stockWatch = async (day: string) => {
+export const stockWatch = async (day: string) => {
   const from = ymdMinus(day, 29);
   const [products, used] = await Promise.all([
     prisma.product.findMany({ where: { published: true }, select: { id: true, name: true, slug: true, stock: true, supplier: true } }),
