@@ -5,6 +5,7 @@ import app from './app';
 import config from './config';
 import { Server } from 'http';
 import { startCourierSyncSchedule } from './modules/Steadfast/courierSync';
+import { startDgepayRecheckSchedule } from './modules/Checkout/dgepayVerify';
 
 let server: Server;
 
@@ -18,6 +19,7 @@ async function main() {
     server = app.listen(port, () => {
       console.log(`🚀 Server is running on ${port}`);
       startCourierSyncSchedule(); // Steadfast statuses + payouts every 30 min (production only)
+      startDgepayRecheckSchedule(); // open online payments re-checked every 10 min (production only)
     });
   } catch (error) {
     console.error('❌ Failed to connect to the database', error);
