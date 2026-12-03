@@ -162,6 +162,8 @@ export const CartItemServices = {
 
   async getAllCarts(queryParams: {
     status?: string;
+    /** "website" (default): carts from the shop only. "all": also the lines of manual sales. */
+    source?: string;
     userId?: string;
     searchTerm?: string;
     page?: number;
@@ -172,6 +174,21 @@ export const CartItemServices = {
     const skip = (page - 1) * limit;
 
     const where: Prisma.CartItemWhereInput = {};
+
+    // Manual, showroom and wholesale sales are stored as cart lines of their order too; the cart
+    // list is about shoppers on the website, so by default it shows only lines not yet ordered
+    // and lines of website orders.
+    if (queryParams.source !== 'all') {
+      where.AND = [
+        {
+          OR: [
+            { orderId: null },
+            { orderId: { isSet: false } },
+            { order: { is: { orderSource: 'WEBSITE' } } },
+          ],
+        },
+      ];
+    }
 
     if (isEnumValue(CartItemStatus, queryParams.status)) {
       where.status = queryParams.status;

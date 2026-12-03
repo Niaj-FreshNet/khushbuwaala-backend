@@ -29,4 +29,9 @@ const clearWishlist = catchAsync(async (req, res) => {
   sendResponse(res, { statusCode: httpStatus.OK, success: true, message: 'Wishlist cleared', data });
 });
 
-export const WishlistController = { getWishlist, addToWishlist, mergeWishlist, removeFromWishlist, clearWishlist };
+const getAllWishlistsAdmin = catchAsync(async (req, res) => {
+  const data = await WishlistServices.getAllWishlistsAdmin(typeof req.query.searchTerm === 'string' ? req.query.searchTerm : undefined);
+  sendResponse(res, { statusCode: httpStatus.OK, success: true, message: 'All wishlists', data });
+});
+
+export const WishlistController = { getWishlist, addToWishlist, mergeWishlist, removeFromWishlist, clearWishlist, getAllWishlistsAdmin };

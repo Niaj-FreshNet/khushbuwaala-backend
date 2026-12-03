@@ -97,4 +97,69 @@ const clearWishlist = async (userId: string) => {
   return { removed: result.count };
 };
 
-export const WishlistServices = { getWishlist, addToWishlist, mergeWishlist, removeFromWishlist, clearWishlist };
+/**
+ * Admin: every signed-in customer's saved products, newest first, grouped by customer.
+ * (Guests keep their wishlist on their own device; the shop cannot see those.)
+ */
+const getAllWishlistsAdmin = async (searchTerm?: string) => {
+  const term = String(searchTerm || '').trim();
+  const rows = await prisma.wishlist.findMany({
+    where: term
+      ? {
+          OR: [
+            { product: { is: { name: { contains: term, mode: 'insensitive' } } } },
+            { user: { is: { name: { contains: term, mode: 'insensitive' } } } },
+            { user: { is: { email: { contains: term, mode: 'insensitive' } } } },
+            { user: { is: { phone: { contains: term, mode: 'insensitive' } } } },
+          ],
+        }
+      : undefined,
+    orderBy: { createdAt: 'desc' },
+    take: 1000,
+    select: {
+      id: true,
+      createdAt: true,
+      user: { select: { id: true, name: true, email: true, phone: true, imageUrl: true } },
+      product: { select: { id: true, name: true, slug: true, primaryImage: true, published: true, variants: { select: { price: true } } } },
+    },
+  });
+
+  type Group = {
+    customer: { id: string; name: string; email: string; phone: string | null; imageUrl: string | null };
+    lastAdded: Date;
+    items: { id: string; addedAt: Date; product: { id: string; name: string; slug: string; primaryImage: string; available: boolean; fromPrice: number | null } }[];
+  };
+  const groups = new Map<string, Group>();
+  for (const r of rows) {
+    if (!r.user || !r.product) continue;
+    let g = groups.get(r.user.id);
+    if (!g) {
+      g = {
+        customer: { id: r.user.id, name: r.user.name, email: r.user.email, phone: r.user.phone ?? null, imageUrl: r.user.imageUrl ?? null },
+        lastAdded: r.createdAt,
+        items: [],
+      };
+      groups.set(r.user.id, g);
+    }
+    const prices = r.product.variants.map((v) => v.price).filter((p) => Number.isFinite(p) && p > 0);
+    g.items.push({
+      id: r.id,
+      addedAt: r.createdAt,
+      product: {
+        id: r.product.id,
+        name: r.product.name,
+        slug: r.product.slug,
+        primaryImage: r.product.primaryImage,
+        available: r.product.published !== false,
+        fromPrice: prices.length ? Math.min(...prices) : null,
+      },
+    });
+  }
+  const customers = [...groups.values()];
+  return {
+    customers,
+    totals: { customers: customers.length, items: customers.reduce((n, c) => n + c.items.length, 0) },
+  };
+};
+
+export const WishlistServices = { getWishlist, addToWishlist, mergeWishlist, removeFromWishlist, clearWishlist, getAllWishlistsAdmin };
