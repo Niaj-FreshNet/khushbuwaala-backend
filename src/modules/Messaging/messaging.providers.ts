@@ -55,6 +55,29 @@ export async function sendEmailMessage(m: {
   return { provider: 'gmail', providerId: String(info.messageId || '') };
 }
 
+// BulkSMSBD's answer codes (from its Developers page), said plainly for the outbox.
+const BULKSMSBD_ERRORS: Record<number, string> = {
+  1001: 'invalid mobile number',
+  1002: 'sender ID not approved yet or switched off (BulkSMSBD → Sender ID)',
+  1003: 'a required value is missing (API key, sender ID, number or text)',
+  1005: 'BulkSMSBD internal error, try again later',
+  1006: 'SMS balance validity has run out (buy SMS again)',
+  1007: 'not enough SMS balance (BulkSMSBD → Buy SMS)',
+  1011: 'API key not recognised',
+  1012: 'masking SMS must be written in Bangla',
+  1013: 'this sender ID has no gateway for this API key',
+  1014: 'sender type not found for this sender ID',
+  1015: 'this sender ID has no working gateway',
+  1016: 'no active price for this sender ID',
+  1017: 'no price for this sender ID',
+  1018: 'BulkSMSBD account is disabled',
+  1019: 'this sender type is switched off on the account',
+  1020: 'BulkSMSBD account setup problem (parent not found)',
+  1021: 'BulkSMSBD account setup problem (parent price not found)',
+  1031: 'BulkSMSBD account not verified yet',
+  1032: "the server's IP 194.238.16.11 is not on BulkSMSBD's IP White List",
+};
+
 export async function sendSmsMessage(to: string, text: string): Promise<SendResult> {
   const provider = env('SMS_PROVIDER') || 'bulksmsbd';
   if (provider === 'http') {
@@ -74,7 +97,8 @@ export async function sendSmsMessage(to: string, text: string): Promise<SendResu
   const raw = await res.text();
   let json: { response_code?: number; success_message?: string; error_message?: string; message_id?: string } = {};
   try { json = JSON.parse(raw); } catch { /* not JSON */ }
-  if (Number(json.response_code) !== 202) throw new Error(`SMS not accepted: ${json.error_message || raw.slice(0, 200)}`);
+  const code = Number(json.response_code);
+  if (code !== 202) throw new Error(`SMS not accepted (${code || res.status}): ${BULKSMSBD_ERRORS[code] || json.error_message || raw.slice(0, 200)}`);
   return { provider: 'bulksmsbd', providerId: String(json.message_id || json.success_message || '') };
 }
 
