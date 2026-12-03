@@ -16,10 +16,12 @@ import {
 import { nextRef } from '../../utils/shortRef';
 
 // A reviewer's email is for the shop only: it is never sent to the storefront.
-const withoutEmail = <T extends { email?: string | null }>(review: T): Omit<T, 'email'> => {
+// Public reads: no reviewer email, and not which order a review came from.
+const withoutEmail = <T extends { email?: string | null; orderId?: string | null }>(review: T): Omit<T, 'email' | 'orderId'> => {
   const copy: Partial<T> = { ...review };
   delete copy.email;
-  return copy as Omit<T, 'email'>;
+  delete copy.orderId;
+  return copy as Omit<T, 'email' | 'orderId'>;
 };
 
 const createReview = async (userId: string | null, payload: IReview) => {

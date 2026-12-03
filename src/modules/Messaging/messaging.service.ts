@@ -988,8 +988,9 @@ export async function submitOrderReviews(body: Record<string, unknown>) {
     if (!productIds.has(productId) || existing.has(productId) || !(rating >= 1 && rating <= 5)) continue;
     await prisma.review.create({
       data: {
-        ref: await nextRef('review'), rating, title: String(raw.title || '').trim().slice(0, 120) || (rating >= 4 ? 'Loved it' : rating === 3 ? 'It was okay' : 'Not for me'),
-        comment: comment || '-', productId, orderId: o.id, name, email: c.email, userId: o.customerId || undefined, verified: true, isPublished: true,
+        // the shop shows a review's "title" as the reviewer's name (same as the product page form)
+        ref: await nextRef('review'), rating, title: name,
+        comment, productId, orderId: o.id, name, email: c.email, userId: o.customerId || undefined, verified: true, isPublished: true,
       },
     });
     existing.add(productId);
