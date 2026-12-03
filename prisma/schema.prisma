@@ -813,3 +813,77 @@ model StorefrontSetting {
 
   @@map("storefront_settings")
 }
+
+
+// ============================================================
+// AI DAILY BRIEFING (written by the AI worker on the VPS)
+// ============================================================
+
+// The worker sends one briefing a day (Dhaka day) with its tasks and a draft Page post.
+// It never publishes: a Super Admin presses "Approve & Publish" in the admin panel.
+enum AiPostStatus {
+  NONE
+  DRAFT
+  HELD
+  PUBLISHING
+  PUBLISHED
+  FAILED
+  SKIPPED
+}
+
+enum AiTaskStatus {
+  OPEN
+  DONE
+  SKIPPED
+}
+
+model AiDailyBriefing {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  day       String @unique // YYYY-MM-DD, Dhaka day the briefing is for
+  dataDay   String // the last complete day its figures cover
+  headline  String
+  summary   String
+  decisions Json // [{ title, why, metric, expect }]
+  figures   Json // the key figures the worker computed (shown as given)
+
+  pagePostStatus     AiPostStatus @default(NONE)
+  pagePostProduct    String?
+  pagePostCaption    String?
+  pagePostImageUrl   String?
+  pagePostHeldReason String?
+  pagePostId         String?
+  pagePostError      String?
+  approvedById       String?      @db.ObjectId
+  approvedAt         DateTime?
+  publishedAt        DateTime?
+
+  model     String?
+  costUsd   Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks AiTask[]
+
+  @@map("ai_daily_briefings")
+}
+
+model AiTask {
+  id         String          @id @default(auto()) @map("_id") @db.ObjectId
+  briefingId String          @db.ObjectId
+  briefing   AiDailyBriefing @relation(fields: [briefingId], references: [id], onDelete: Cascade)
+  day        String
+  title      String
+  detail     String?
+  area       String? // sales, ads, stock, page, courier, expenses, other
+  priority   Int     @default(2) // 1 high, 2 normal, 3 low
+  status     AiTaskStatus @default(OPEN)
+  note       String?
+  doneAt     DateTime?
+  doneById   String? @db.ObjectId
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([day])
+  @@index([briefingId])
+  @@map("ai_tasks")
+}

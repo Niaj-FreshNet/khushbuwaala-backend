@@ -22,6 +22,7 @@ import { InvestorRoutes } from '../modules/Investor/investor.routes';
 import { DiscoveryRoutes } from '../modules/Discovery/discovery.routes';
 import { WishlistRoutes } from '../modules/Wishlist/wishlist.routes';
 import { StorefrontRoutes } from '../modules/Storefront/storefront.routes';
+import { AiRoutes } from '../modules/Ai/ai.routes';
 
 const router = express.Router();
 
@@ -118,6 +119,10 @@ const moduleRoutes = [
   {
     path: '/storefront',
     route: StorefrontRoutes,
+  },
+  {
+    path: '/ai',
+    route: AiRoutes,
   },
 ];
 moduleRoutes.forEach((route) => router.use(route.path, route.route));

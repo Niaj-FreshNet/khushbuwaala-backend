@@ -39,6 +39,13 @@ True cost = average liquid cost x size + packaging lines.
 `npx tsc --noEmit`, `npm run lint` (0 problems; fails on any warning), `npm test` (node:test via ts-node, no database). `dist/` is not in git: the server builds it on deploy.
 Admin app lives in `D:\Projects\khushbuwaala\khushbuwaala-admin`. Tracking docs: `D:\Projects\khushbuwaala\KHUSHBUWAALA_*.md`.
 
+## AI Daily Briefing (2026-12-03)
+- `modules/Ai`: the AI worker on the VPS (`/opt/khushbu-ai-worker`, its own repo) sends one briefing a day; models `AiDailyBriefing` (unique `day`) and `AiTask`.
+- Worker routes use `ai.auth.ts`: header `x-ai-key`, checked against `AI_SERVICE_KEY_SHA256` (sha256 hex; the key itself is never stored). Routes: `GET /api/ai/worker/daily-inputs?date=` (totals only, no customer data, built from `getFinancialSummary`, `getExpenseAnalytics`, order groupBy and courier counts), `POST /api/ai/worker/briefings`, `GET /api/ai/worker/briefings/:day`. Nothing else accepts the key.
+- Admin routes: `GET /api/ai/briefings`, `GET /api/ai/briefings/:day`, `PATCH /api/ai/tasks/:id` (ADMIN, SUPER_ADMIN); `PATCH /api/ai/briefings/:id/page-post`, `POST .../page-post/skip`, `POST .../page-post/publish` (SUPER_ADMIN only: the click is the approval).
+- Publishing: `ai.service.publishPost` posts the photo once (status moves to PUBLISHING before Facebook is called) with `FB_PAGE_ID`, `FB_PAGE_ACCESS_TOKEN`, `FB_GRAPH_VERSION` (default v23.0). `ai.pure.postProblems` runs on every save and again before publishing: no price or discount in any Page post, links only to khushbuwaala.com, picture only on the shop's Cloudinary (`config.cloud_name`).
+- Expense reads for other uses: `GET /api/expenses/get-all-expenses?dateFrom=&dateTo=` (SALESMAN sees only their own) and `GET /api/expenses/get-expense-analytics?startDate=&endDate=` (ADMIN, SUPER_ADMIN).
+
 ## Storefront-facing modules (2026-11-23)
 - `modules/Discovery`: shop search/filters from an in-memory list (60 s, refreshed after product writes); taxonomy in `taxonomy.ts`. Public: `/api/discover`, `/suggest`, `/similar/:slug`, `/sitemap`.
 - `modules/Wishlist`: signed-in user only; unique (userId, productId).
