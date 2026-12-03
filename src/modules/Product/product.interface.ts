@@ -198,9 +198,22 @@ export interface IProductVariantLight {
 // ============================================================
 // SHARED BASE — common to listing, search, and detail responses
 // ============================================================
+/** Bangla text of a product (storefront /bn pages); every field may be empty. */
+export interface IProductBangla {
+  name: string | null;
+  description: string | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  aliases: string[];
+  updatedAt: Date | null;
+  updatedBy: string | null;
+}
+
 interface IProductCore {
   id: string;
   name: string;
+  /** Bangla spelling of the name (lists and cards) */
+  nameBn?: string | null;
   slug: string;
   primaryImage: string;
   otherImages?: string[];
@@ -262,6 +275,7 @@ export interface IProductDetailResponse extends IProductCore {
   googleProductCategory?: string | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
+  bn?: IProductBangla | null;
 
   perfumeNotes?: {
     top: string[];

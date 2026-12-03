@@ -16,6 +16,7 @@ import {
   IProductSearchResult,
   IVariantPackagingCostInput,
   IProductVariant,
+  IProductBangla,
 } from './product.interface';
 import {
   productSearchFields,
@@ -1026,6 +1027,21 @@ const VARIANT_NUMBER_FIELDS = ['price', 'compareAtPrice', 'costPrice', 'stock', 
 const VARIANT_TEXT_FIELDS = ['barcode', 'gtin', 'mpn'] as const;
 const isOneOf = <T extends string>(list: readonly T[], v: string): v is T => (list as readonly string[]).includes(v);
 
+/** The product's Bangla text for the shop and the admin (null when nothing Bangla is saved). */
+export const banglaOf = (product: Pick<ProductRow, 'bn'>): IProductBangla | null => {
+  const bn = product.bn;
+  if (!bn) return null;
+  return {
+    name: bn.name ?? null,
+    description: bn.description ?? null,
+    metaTitle: bn.metaTitle ?? null,
+    metaDescription: bn.metaDescription ?? null,
+    aliases: bn.aliases ?? [],
+    updatedAt: bn.updatedAt ?? null,
+    updatedBy: bn.updatedBy ?? null,
+  };
+};
+
 export const formatProductListingResponse = (product: ProductRow): IProductListingResponse => {
   const variants = (product.variants || []).filter((v) => v.published !== false);
   const prices = variants.map((v) => v.price);
@@ -1034,6 +1050,7 @@ export const formatProductListingResponse = (product: ProductRow): IProductListi
   return {
     id: product.id,
     name: product.name,
+    nameBn: product.bn?.name?.trim() || null,
     slug: product.slug,
     primaryImage: product.primaryImage,
     otherImages: product.otherImages || [],
@@ -1129,6 +1146,7 @@ const formatProductDetailResponse = (product: ProductRow): IProductDetailRespons
     gender: product.gender,
     metaTitle: product.metaTitle,
     metaDescription: product.metaDescription,
+    bn: banglaOf(product),
     origin: product.origin,
     accords: product.accords || [],
     bestFor: product.bestFor || [],
@@ -1218,6 +1236,7 @@ const formatProductAdminDetailResponse = (product: ProductRow, isSuperAdmin = fa
     gender: product.gender,
     metaTitle: product.metaTitle,
     metaDescription: product.metaDescription,
+    bn: banglaOf(product),
     origin: product.origin,
     accords: product.accords || [],
     bestFor: product.bestFor || [],

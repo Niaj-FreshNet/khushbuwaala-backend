@@ -69,6 +69,19 @@ enum PaymentState {
   REFUNDED
 }
 
+// Bangla text for a product, written as Bangla copy (not a word-for-word translation) and checked by
+// staff in the admin. Every field is optional: the shop shows the English where one is missing.
+// Old product documents simply have no `bn` (read as null).
+type ProductBangla {
+  name            String? // Bangla spelling of the product name, for display and search ("ডিওর সভাজ")
+  description     String? // the product story in Bangla (same HTML rules as the English description)
+  metaTitle       String?
+  metaDescription String?
+  aliases         String[] // other spellings customers type (Bangla or Banglish), for search only
+  updatedAt       DateTime?
+  updatedBy       String? // name of the staff member who saved it
+}
+
 type PerfumeNotes {
   top    String[]
   middle String[]
@@ -169,6 +182,9 @@ model Product {
   gender                String? // "unisex", "male", "female"
   metaTitle             String?
   metaDescription       String?
+
+  // Bangla mode (storefront /bn pages and Bangla search)
+  bn ProductBangla?
 
   // Perfume specifications
   origin       String?

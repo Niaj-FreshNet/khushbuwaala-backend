@@ -13,7 +13,9 @@ import {
   SEASONS,
   TIMES,
 } from './taxonomy';
-import { DiscoveryDoc, tokenize } from './normalize';
+import { DiscoveryDoc, rawWords, tokenize } from './normalize';
+import { banglaToLatin, foldBangla, hasBangla } from './bangla';
+import { BnTable, FAMILIES_BN, GENDERS_BN, LONGEVITY_BN, NOTES_BN, OCCASIONS_BN, PROJECTION_BN, SEASONS_BN, TIMES_BN } from './taxonomy.bn';
 
 export const SORTS = ['relevance', 'popular', 'newest', 'price_asc', 'price_desc', 'name'] as const;
 export type DiscoverySort = (typeof SORTS)[number];
@@ -113,15 +115,25 @@ const allowedTypos = (word: string): number => (word.length >= 8 ? 2 : word.leng
 
 type SearchTerm = { words: string[]; required: boolean };
 
-/** Typed text → the words to look for. Synonyms and Bangla are mapped; filler words are optional. */
+// Synonym keys in the same folded form as typed words (কস্তুরী and কস্তুরি both find "musk").
+const SYNONYMS = new Map<string, string[]>(Object.entries(SEARCH_SYNONYMS).map(([k, v]) => [tokenize(k).join(' '), v]));
+
+/**
+ * Typed text → the words to look for. Synonyms and Bangla are mapped; filler words are optional.
+ * A Bangla word with no synonym also looks for itself written in English letters, so "ডিওর" finds
+ * "Dior" even before a Bangla name is saved for that product.
+ */
 export const toSearchTerms = (q: string | undefined): SearchTerm[] => {
   const terms: SearchTerm[] = [];
-  for (const token of tokenize(q)) {
-    const mapped = SEARCH_SYNONYMS[token];
+  for (const raw of rawWords(String(q ?? '').normalize('NFKC'))) {
+    const token = foldBangla(raw);
+    if (!token) continue;
+    const mapped = SYNONYMS.get(token);
     if (mapped && mapped.length === 0) continue; // a word that only expresses intent ("cheap")
     const words = mapped ? mapped.flatMap(tokenize) : [token];
+    const latin = !mapped && hasBangla(raw) ? banglaToLatin(raw.normalize('NFC')) : '';
     for (const word of words) {
-      terms.push({ words: Array.from(new Set([word, token])), required: !GENERIC_WORDS.has(word) });
+      terms.push({ words: Array.from(new Set([word, token, ...(latin.length >= 3 ? [latin] : [])])), required: !GENERIC_WORDS.has(word) });
     }
   }
   return terms;
@@ -168,10 +180,10 @@ export const scoreDoc = (doc: DiscoveryDoc, terms: SearchTerm[], phrase: string,
     total += s;
   }
   if (requiredCount === 0 || requiredHits === 0) return 0;
-  const name = doc.name.toLowerCase();
-  if (phrase && name === phrase) total += 30;
-  else if (phrase && name.startsWith(phrase)) total += 15;
-  else if (phrase.length >= 3 && name.includes(phrase)) total += 8;
+  const names = [doc.name.toLowerCase(), ...(doc.nameBn ? [tokenize(doc.nameBn).join(' ')] : [])];
+  if (phrase && names.some((n) => n === phrase)) total += 30;
+  else if (phrase && names.some((n) => n.startsWith(phrase))) total += 15;
+  else if (phrase.length >= 3 && names.some((n) => n.includes(phrase))) total += 8;
   return total;
 };
 
@@ -213,11 +225,22 @@ const passesBasics = (doc: DiscoveryDoc, query: DiscoveryQuery): boolean => {
   return true;
 };
 
-export type FacetOption = { id: string; label: string; hint?: string; count: number; selected: boolean };
+export type FacetOption = { id: string; label: string; hint?: string; labelBn?: string; hintBn?: string; count: number; selected: boolean };
 export type Facets = Record<GroupKey, FacetOption[]> & {
   price: { min: number; max: number };
   inStock: number;
   onSale: number;
+};
+
+const LABELS_BN: Record<Exclude<GroupKey, 'category'>, BnTable> = {
+  families: FAMILIES_BN,
+  notes: NOTES_BN,
+  longevity: LONGEVITY_BN,
+  projection: PROJECTION_BN,
+  occasions: OCCASIONS_BN,
+  times: TIMES_BN,
+  seasons: SEASONS_BN,
+  gender: GENDERS_BN,
 };
 
 const LABELS: Record<Exclude<GroupKey, 'category'>, { id: string; label: string; hint?: string }[]> = {
@@ -294,8 +317,17 @@ export const runDiscovery = (allDocs: DiscoveryDoc[], query: DiscoveryQuery): Di
         .filter((o) => o.count > 0 || o.selected)
         .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     } else {
+      const bn = LABELS_BN[group.key];
       facets[group.key] = LABELS[group.key]
-        .map(({ id, label, hint }) => ({ id, label, ...(hint ? { hint } : {}), count: counts.get(id) ?? 0, selected: sel.includes(id) }))
+        .map(({ id, label, hint }) => ({
+          id,
+          label,
+          ...(hint ? { hint } : {}),
+          ...(bn[id] ? { labelBn: bn[id].label } : {}),
+          ...(bn[id]?.hint ? { hintBn: bn[id].hint } : {}),
+          count: counts.get(id) ?? 0,
+          selected: sel.includes(id),
+        }))
         .filter((o) => o.count > 0 || o.selected);
     }
   }
@@ -329,7 +361,7 @@ export const runDiscovery = (allDocs: DiscoveryDoc[], query: DiscoveryQuery): Di
 // Suggestions (search box) and similar products
 // ---------------------------------------------------------------------------------------------
 
-export type Suggestion = { type: 'family' | 'note' | 'occasion' | 'category'; id: string; label: string; count: number };
+export type Suggestion = { type: 'family' | 'note' | 'occasion' | 'category'; id: string; label: string; labelBn?: string; count: number };
 
 const entryMatches = (labelWords: string[], word: string): boolean => {
   const typos = allowedTypos(word);
@@ -341,17 +373,18 @@ export const suggestFilters = (allDocs: DiscoveryDoc[], q: string | undefined): 
   const terms = toSearchTerms(q).filter((t) => t.required);
   if (!terms.length) return [];
   const out: Suggestion[] = [];
-  const add = (type: Suggestion['type'], entries: { id: string; label: string; aliases?: string[] }[], values: (d: DiscoveryDoc) => string[]) => {
+  const add = (type: Suggestion['type'], entries: { id: string; label: string; aliases?: string[] }[], values: (d: DiscoveryDoc) => string[], bn: BnTable = {}) => {
     for (const entry of entries) {
-      const words = tokenize([entry.label, ...(entry.aliases ?? [])].join(' '));
+      const b = bn[entry.id];
+      const words = tokenize([entry.label, ...(entry.aliases ?? []), ...(b ? [b.label, ...(b.aliases ?? [])] : [])].join(' '));
       if (!terms.some((t) => t.words.some((w) => entryMatches(words, w)))) continue;
       const count = allDocs.filter((d) => values(d).includes(entry.id)).length;
-      if (count > 0) out.push({ type, id: entry.id, label: entry.label, count });
+      if (count > 0) out.push({ type, id: entry.id, label: entry.label, ...(b ? { labelBn: b.label } : {}), count });
     }
   };
-  add('family', FAMILIES, (d) => d.families);
-  add('note', NOTES, (d) => d.notes);
-  add('occasion', OCCASIONS, (d) => d.occasions);
+  add('family', FAMILIES, (d) => d.families, FAMILIES_BN);
+  add('note', NOTES, (d) => d.notes, NOTES_BN);
+  add('occasion', OCCASIONS, (d) => d.occasions, OCCASIONS_BN);
   const categories = new Map<string, string>();
   for (const d of allDocs) if (d.category) categories.set(d.category.id, d.category.label);
   add('category', Array.from(categories, ([id, label]) => ({ id, label })), (d) => (d.category ? [d.category.id] : []));

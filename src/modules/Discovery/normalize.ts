@@ -12,13 +12,26 @@ import {
   TIMES,
   TaxonomyEntry,
 } from './taxonomy';
+import { asciiDigits, foldBangla } from './bangla';
+import { BnTable, FAMILIES_BN, GENDERS_BN, LONGEVITY_BN, NOTES_BN, OCCASIONS_BN, PROJECTION_BN, SEASONS_BN, TIMES_BN } from './taxonomy.bn';
 
-/** Lowercase words of a text. Works for Bangla too (keeps letters, digits and combining marks). */
-export const tokenize = (text: unknown): string[] =>
-  String(text ?? '')
-    .normalize('NFKC')
+/**
+ * Lowercase words of a text, as typed (Bangla zero-width joiners removed so a word is not cut in
+ * two, Bangla digits written 0-9). Used where the exact letters matter (Bangla → English letters).
+ */
+export const rawWords = (text: unknown): string[] =>
+  asciiDigits(String(text ?? '').normalize('NFC').replace(/[\u200c\u200d]/g, ''))
     .toLowerCase()
     .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .filter(Boolean);
+
+/**
+ * Lowercase search words of a text. Works for Bangla too (keeps letters, digits and combining
+ * marks; Bangla spellings folded with `foldBangla`, so কস্তুরী and কস্তুরি are one word).
+ */
+export const tokenize = (text: unknown): string[] =>
+  rawWords(String(text ?? '').normalize('NFKC'))
+    .map(foldBangla)
     .filter(Boolean);
 
 type CompiledEntry = { entry: TaxonomyEntry; aliases: string[][] };
@@ -84,6 +97,8 @@ export type DiscoveryDoc = {
   id: string;
   slug: string;
   name: string;
+  /** Bangla spelling of the name saved in the admin (null when none) */
+  nameBn: string | null;
   brand: string | null;
   category: { id: string; label: string } | null;
   genderCode: string | null;
@@ -115,6 +130,13 @@ export type DiscoveryDoc = {
 };
 
 const uniq = <T>(list: T[]): T[] => Array.from(new Set(list));
+
+/** Search words of the Bangla names (label and aliases) of some taxonomy ids. */
+const bnWords = (ids: (string | null)[], table: BnTable): string[] =>
+  ids.flatMap((id) => {
+    const e = id ? table[id] : undefined;
+    return e ? tokenize([e.label, ...(e.aliases ?? [])].join(' ')) : [];
+  });
 
 const labelsOf = (ids: string[], list: { id: string; label: string }[]): string[] =>
   ids.map((id) => list.find((e) => e.id === id)?.label ?? '').filter(Boolean);
@@ -164,6 +186,7 @@ export const toDiscoveryDoc = (product: ProductRow, now: number = Date.now()): D
     id: product.id,
     slug: product.slug,
     name: product.name,
+    nameBn: product.bn?.name?.trim() || null,
     brand,
     category: categoryName ? { id: categorySlug(categoryName), label: categoryLabel(categoryName) } : null,
     genderCode,
@@ -185,11 +208,13 @@ export const toDiscoveryDoc = (product: ProductRow, now: number = Date.now()): D
     salesCount: product.salesCount ?? 0,
     createdAt: new Date(product.createdAt).getTime(),
 
-    nameWords: uniq(tokenize(product.name)),
+    nameWords: uniq([...tokenize(product.name), ...tokenize(product.bn?.name), ...tokenize((product.bn?.aliases ?? []).join(' '))]),
     scentWords: uniq([
       ...tokenize([...accords, ...familyNames, ...top, ...middle, ...base].join(' ')),
       ...tokenize(labelsOf(families, FAMILIES).join(' ')),
       ...tokenize(labelsOf(notes, NOTES).join(' ')),
+      ...bnWords(families, FAMILIES_BN),
+      ...bnWords(notes, NOTES_BN),
     ]),
     catalogWords: uniq([...tokenize(categoryName), ...tokenize(brand), ...tokenize(product.origin)]),
     traitWords: uniq([
@@ -201,9 +226,15 @@ export const toDiscoveryDoc = (product: ProductRow, now: number = Date.now()): D
       ...times,
       ...seasons,
       ...genderWords,
+      ...bnWords([longevity], LONGEVITY_BN),
+      ...bnWords([projection], PROJECTION_BN),
+      ...bnWords(occasions, OCCASIONS_BN),
+      ...bnWords(times, TIMES_BN),
+      ...bnWords(seasons, SEASONS_BN),
+      ...bnWords(genders, GENDERS_BN),
     ]),
     tagWords: uniq(tokenize((product.tags ?? []).join(' '))),
-    description: String(product.description ?? '').toLowerCase(),
+    description: `${String(product.description ?? '').toLowerCase()} ${tokenize(product.bn?.description).join(' ')}`,
   };
 };
 

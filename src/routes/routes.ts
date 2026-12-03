@@ -5,6 +5,7 @@ import { BlogRoutes } from '../modules/Blog/blog.routes';
 import { ContactRoutes } from '../modules/contact/contact.routes';
 import { MaterialRoutes } from '../modules/Material/material.routes';
 import { ProductRoutes } from '../modules/Product/product.routes';
+import { ProductBanglaRoutes } from '../modules/Product/product.bangla';
 import { UserRoutes } from '../modules/User/user.routes';
 import { PaymentRoutes } from '../modules/Payment/payment.routes';
 import { OrderRoutes } from '../modules/Order/order.routes';
@@ -43,6 +44,11 @@ const moduleRoutes = [
   {
     path: '/fragrances',
     route: FragranceRoutes,
+  },
+  {
+    // Bangla text of a product (save, AI draft); before the product routes so '/bangla/...' is never read as a product id
+    path: '/products',
+    route: ProductBanglaRoutes,
   },
   {
     path: '/products',

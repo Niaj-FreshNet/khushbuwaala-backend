@@ -10,6 +10,7 @@ import { formatProductListingResponse } from '../Product/product.service';
 import { checkProductData, DiscoveryDoc, toDiscoveryDoc } from './normalize';
 import { DiscoveryQuery, runDiscovery, similarDocs, suggestFilters } from './engine';
 import { FAMILIES, LONGEVITY, PROJECTION } from './taxonomy';
+import { bnLabel, FAMILIES_BN, LONGEVITY_BN, PROJECTION_BN } from './taxonomy.bn';
 
 type Index = { docs: DiscoveryDoc[]; rows: Map<string, ProductRow>; builtAt: number };
 
@@ -74,6 +75,10 @@ const toItem = (idx: Index, doc: DiscoveryDoc) => {
     families: doc.mainFamilies.map((id) => label(id, FAMILIES)).filter((l): l is string => l !== null),
     longevity: label(doc.longevity, LONGEVITY),
     projection: label(doc.projection, PROJECTION),
+    // Bangla shop: the same facts in Bangla (null/missing = show the English)
+    familiesBn: doc.mainFamilies.map((id) => bnLabel(FAMILIES_BN, id) ?? label(id, FAMILIES)).filter((l): l is string => l !== null),
+    longevityBn: bnLabel(LONGEVITY_BN, doc.longevity),
+    projectionBn: bnLabel(PROJECTION_BN, doc.projection),
   };
 };
 
@@ -93,12 +98,14 @@ const suggest = async (q: string | undefined) => {
     products: toItems(idx, result.docs).map((p) => ({
       id: p.id,
       name: p.name,
+      nameBn: p.nameBn,
       slug: p.slug,
       primaryImage: p.primaryImage,
       minPrice: p.minPrice,
       discount: p.discount,
       category: p.category,
       families: p.families,
+      familiesBn: p.familiesBn,
       inStock: p.inStock,
     })),
     filters: suggestFilters(idx.docs, q),
