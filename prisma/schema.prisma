@@ -1148,6 +1148,42 @@ model AiWeeklyReport {
   @@map("ai_weekly_reports")
 }
 
+// Competitor radar (Phase 3 stage 7, 2026-12-04): the shops the Super Admin wants watched, and the worker's nightly
+// report. The worker reads only public websites (robots.txt respected) and public Instagram business profiles through
+// Meta's API; never Facebook, the Ad Library website or anything behind a login.
+model AiCompetitor {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  kind           String // RETAIL | WHOLESALE | BOTH
+  website        String? // https://shop.com (home page; the worker reads its public product list)
+  instagram      String? // username without @
+  facebookPageId String? // digits, for the Ad Library link
+  facebookUrl    String? // shown as a link only
+  notes          String? // the owner's own notes (e.g. what they saw in the Ad Library)
+  notesUpdatedAt DateTime?
+  active         Boolean   @default(true)
+  createdByName  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("ai_competitors")
+}
+
+model AiRadarReport {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  day       String   @unique // YYYY-MM-DD, the Dhaka night it was made
+  headline  String
+  summary   String
+  moves     Json // [{ title, why, steps, kind, competitor, status: OPEN|DONE|SKIPPED, note, doneAt, doneByName }]
+  facts     Json // competitors and their sources, changes, price checks: already formatted (shown as given)
+  model     String?
+  costUsd   Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("ai_radar_reports")
+}
+
 // ── Customer messages (modules/Messaging, 2026-12-04) ──────────────────────────────────────
 // Templates the owner edits in the admin (one row per template key; the code's defaults are only
 // the starting text and the fallback), the outbox of every message, promotions and opt-outs.

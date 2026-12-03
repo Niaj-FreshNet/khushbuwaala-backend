@@ -11,6 +11,7 @@ import { AiGrowthServices } from './ai.growth.service';
 import { AiChatServices } from './ai.chat.service';
 import { AiInboxServices } from './ai.inbox.service';
 import { AiWeeklyServices } from './ai.weekly.service';
+import { AiRadarServices } from './ai.radar.service';
 import { lastWeek } from './ai.weekly.pure';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
@@ -213,7 +214,56 @@ const weeklyMove = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Move updated', await AiWeeklyServices.updateMove(idParam(req.params.id), index, req.body ?? {}, requireUser(req)));
 });
 
+// ---- competitor radar (stage 7) ----
+
+const competitorList = catchAsync(async (_req: Request, res: Response) => {
+  ok(res, 'Competitors', await AiRadarServices.listCompetitors());
+});
+
+const competitorCreate = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Competitor added', await AiRadarServices.createCompetitor(req.body ?? {}, requireUser(req)), httpStatus.CREATED);
+});
+
+const competitorUpdate = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Competitor saved', await AiRadarServices.updateCompetitor(idParam(req.params.id), req.body ?? {}));
+});
+
+const competitorDelete = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Competitor removed', await AiRadarServices.deleteCompetitor(idParam(req.params.id)));
+});
+
+const workerCompetitors = catchAsync(async (_req: Request, res: Response) => {
+  ok(res, 'Competitors', await AiRadarServices.workerCompetitors());
+});
+
+const pushRadar = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Radar report saved', await AiRadarServices.upsertReport(req.body), httpStatus.CREATED);
+});
+
+const radarList = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Radar reports', await AiRadarServices.listReports(Number(req.query.limit) || 14));
+});
+
+const radarGet = catchAsync(async (req: Request, res: Response) => {
+  const d = String(req.params.day);
+  ok(res, 'Radar report', await AiRadarServices.getReport(d === 'latest' ? d : dayParam(d, '')));
+});
+
+const radarMove = catchAsync(async (req: Request, res: Response) => {
+  const index = Number(req.params.index);
+  ok(res, 'Move updated', await AiRadarServices.updateMove(idParam(req.params.id), index, req.body ?? {}, requireUser(req)));
+});
+
 export const AiController = {
+  competitorList,
+  competitorCreate,
+  competitorUpdate,
+  competitorDelete,
+  workerCompetitors,
+  pushRadar,
+  radarList,
+  radarGet,
+  radarMove,
   weeklyInputs,
   pushWeekly,
   weeklyList,

@@ -69,4 +69,16 @@ router.get('/weekly', auth('SUPER_ADMIN'), AiController.weeklyList);
 router.get('/weekly/:weekEnd', auth('SUPER_ADMIN'), AiController.weeklyGet);
 router.patch('/weekly/:id/moves/:index', auth('SUPER_ADMIN'), AiController.weeklyMove);
 
+// Competitor radar (stage 7). The worker reads the list of shops and sends its nightly report (x-ai-key); it reads only
+// public websites and public Instagram business profiles. Reading: admins. The list and the moves: the Super Admin.
+router.get('/worker/competitors', aiKeyAuth, AiController.workerCompetitors);
+router.post('/worker/radar', aiKeyAuth, AiController.pushRadar);
+router.get('/competitors', auth('ADMIN', 'SUPER_ADMIN'), AiController.competitorList);
+router.post('/competitors', auth('SUPER_ADMIN'), AiController.competitorCreate);
+router.patch('/competitors/:id', auth('SUPER_ADMIN'), AiController.competitorUpdate);
+router.delete('/competitors/:id', auth('SUPER_ADMIN'), AiController.competitorDelete);
+router.get('/radar', auth('ADMIN', 'SUPER_ADMIN'), AiController.radarList);
+router.get('/radar/:day', auth('ADMIN', 'SUPER_ADMIN'), AiController.radarGet);
+router.patch('/radar/:id/moves/:index', auth('SUPER_ADMIN'), AiController.radarMove);
+
 export const AiRoutes = router;

@@ -10,6 +10,7 @@ import { getFinancialSummary } from '../Finance/finance.service';
 import { ExpenseServices } from '../Expense/expense.service';
 import { ordersByChannel, stockWatch } from './ai.service';
 import { AiActionServices } from './ai.actions.service';
+import { AiRadarServices } from './ai.radar.service';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 import {
   CostRow,
@@ -204,7 +205,7 @@ const weeklyInputs = async (weekEnd: string) => {
   const prevEnd = ymdMinus(weekEnd, 7);
   const fourStart = ymdMinus(weekStart, 28);
 
-  const [fWeek, fPrev, fFour, oWeek, oPrev, oFour, eWeek, ePrev, prods, buyers, back, stock, limits, actions, daily, done, last] = await Promise.all([
+  const [fWeek, fPrev, fFour, oWeek, oPrev, oFour, eWeek, ePrev, prods, buyers, back, stock, limits, actions, daily, done, last, radar] = await Promise.all([
     getFinancialSummary({ startDate: weekStart, endDate: weekEnd }),
     getFinancialSummary({ startDate: prevStart, endDate: prevEnd }),
     getFinancialSummary({ startDate: fourStart, endDate: prevEnd }),
@@ -222,6 +223,7 @@ const weeklyInputs = async (weekEnd: string) => {
     websiteDaily(ymdMinus(weekEnd, 34), weekEnd),
     work(weekStart, weekEnd),
     prisma.aiWeeklyReport.findUnique({ where: { weekEnd: prevEnd }, select: { headline: true, moves: true } }),
+    AiRadarServices.forWeek(weekEnd),
   ]);
 
   return {
@@ -246,6 +248,8 @@ const weeklyInputs = async (weekEnd: string) => {
           moves: ((last.moves ?? []) as StoredMove[]).map((m) => ({ title: m.title, metric: m.metric, expect: m.expect, status: m.status, note: m.note })),
         }
       : null,
+    // the competitor radar's newest night of the week (stage 7), or null when no shop is watched yet
+    radar,
   };
 };
 
