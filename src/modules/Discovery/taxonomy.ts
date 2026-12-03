@@ -133,7 +133,7 @@ export const SEARCH_SYNONYMS: Record<string, string[]> = {
   parfume: ['perfume'], parfum: ['perfume'], purfume: ['perfume'], perfum: ['perfume'],
   bakhur: ['bakhoor'], bukhoor: ['bakhoor'], bakhor: ['bakhoor'],
   mishk: ['musk'], misk: ['musk'], kasturi: ['musk'], kosturi: ['musk'],
-  golap: ['rose'], gulab: ['rose'],
+  golap: ['rose'], gulab: ['rose'], gulap: ['rose'], golab: ['rose'],
   chondon: ['sandalwood'], chandan: ['sandalwood'], sandal: ['sandalwood'],
   jafran: ['saffron'], zafran: ['saffron'], zafraan: ['saffron'],
   beli: ['jasmine'], juhi: ['jasmine'], jui: ['jasmine'],
