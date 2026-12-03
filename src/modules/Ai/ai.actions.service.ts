@@ -27,7 +27,7 @@ import { metaAdsConfig, metaAdsReady, metaError } from './ai.meta';
 const SETTINGS_KEY = 'actions';
 const STUCK_AFTER_MS = 10 * 60 * 1000;
 
-type Actor = Pick<AuthUser, 'id' | 'name'> | 'worker' | 'system';
+export type Actor = Pick<AuthUser, 'id' | 'name'> | 'worker' | 'system';
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 const log = (actionId: string | null, event: string, actor: Actor, detail?: unknown) =>
@@ -124,8 +124,9 @@ const tidy = async (now = new Date()) => {
 
 type StageOutcome = { type?: string; key?: string; outcome: 'staged' | 'updated' | 'kept' | 'skipped' | 'rejected'; reason?: string; problems?: number };
 
-/** The worker sends proposals. Each is checked against its type's schema and live state; nothing is executed. */
-const stage = async (raw: unknown): Promise<StageOutcome[]> => {
+/** The worker (or the Super Admin's AI chat) sends proposals. Each is checked against its type's schema and
+ *  live state; nothing is executed. */
+const stage = async (raw: unknown, actor: Actor = 'worker'): Promise<StageOutcome[]> => {
   const top = stageInput.safeParse(raw);
   if (!top.success) throw new AppError(httpStatus.BAD_REQUEST, `Actions rejected: ${issues(top.error)}`);
   const settings = await loadSettings();
@@ -176,11 +177,11 @@ const stage = async (raw: unknown): Promise<StageOutcome[]> => {
     };
     if (existing) {
       await prisma.aiAction.update({ where: { id: existing.id }, data });
-      if (JSON.stringify(existing.payload) !== JSON.stringify(payload)) await log(existing.id, 'UPDATED', 'worker', { payload });
+      if (JSON.stringify(existing.payload) !== JSON.stringify(payload)) await log(existing.id, 'UPDATED', actor, { payload });
       out.push({ type, key, outcome: 'updated', problems: seen.problems.length });
     } else {
       const created = await prisma.aiAction.create({ data: { key, ...data } });
-      await log(created.id, 'STAGED', 'worker', { payload, source });
+      await log(created.id, 'STAGED', actor, { payload, source });
       out.push({ type, key, outcome: 'staged', problems: seen.problems.length });
     }
   }

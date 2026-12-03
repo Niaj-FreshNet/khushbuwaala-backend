@@ -1,5 +1,6 @@
 // Meta Marketing API for AI actions: read a campaign, an ad and a day's spend; change a daily budget or a status.
-// Only ai.actions.defs.ts calls this, and only after the Super Admin's click and the limits in ai.actions.pure.ts.
+// Changes come only from ai.actions.defs.ts, after the Super Admin's click and the limits in ai.actions.pure.ts;
+// the AI chat only reads (campaignResults).
 // The token (META_ADS_ACCESS_TOKEN) travels in the Authorization header, never in a URL, and is never logged.
 import axios from 'axios';
 import { toCents } from './ai.actions.pure';
@@ -87,6 +88,55 @@ export const daySpendUsd = async (account: string, day: string, campaignIds: str
   });
   const cents = (res.data ?? []).reduce((sum, r) => sum + toCents(Number(r.spend) || 0), 0);
   return cents / 100;
+};
+
+export type CampaignResult = {
+  campaignId: string;
+  name: string;
+  spendUsd: number;
+  impressions: number;
+  reach: number;
+  linkClicks: number;
+  purchases: number;
+  messagingStarts: number;
+};
+
+type InsightRow = {
+  campaign_id?: string;
+  campaign_name?: string;
+  spend?: string;
+  impressions?: string;
+  reach?: string;
+  inline_link_clicks?: string;
+  actions?: { action_type?: string; value?: string }[];
+};
+
+/** Each campaign's results over a date range (the ad account's own days). Reads only. */
+export const campaignResults = async (account: string, from: string, to: string): Promise<CampaignResult[]> => {
+  const res = await get<{ data?: InsightRow[] }>(`${account}/insights`, {
+    level: 'campaign',
+    fields: 'campaign_id,campaign_name,spend,impressions,reach,inline_link_clicks,actions',
+    time_range: JSON.stringify({ since: from, until: to }),
+    limit: '100',
+  });
+  const action = (r: InsightRow, types: string[]) => {
+    // the first type Meta reports, so the same purchase is not counted twice under two names
+    for (const t of types) {
+      const hit = r.actions?.find((a) => a.action_type === t);
+      if (hit) return Number(hit.value) || 0;
+    }
+    return 0;
+  };
+  return (res.data ?? []).map((r) => ({
+    campaignId: r.campaign_id || '',
+    name: r.campaign_name || '',
+    spendUsd: toCents(Number(r.spend) || 0) / 100,
+    impressions: Number(r.impressions) || 0,
+    reach: Number(r.reach) || 0,
+    linkClicks: Number(r.inline_link_clicks) || 0,
+    purchases: action(r, ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase']),
+    messagingStarts: action(r, ['onsite_conversion.messaging_conversation_started_7d']),
+  }));
 };
 
 export const setCampaignDailyBudget = (id: string, dollars: number) => post(id, { daily_budget: String(toCents(dollars)) });

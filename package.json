@@ -37,6 +37,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@aws-sdk/client-s3": "^3.803.0",
     "@prisma/client": "^6.7.0",
     "axios": "^1.9.0",

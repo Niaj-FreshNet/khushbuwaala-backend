@@ -48,4 +48,9 @@ router.get('/growth', auth('ADMIN', 'SUPER_ADMIN'), AiController.growthView);
 router.post('/growth/follow-ups', auth('ADMIN', 'SUPER_ADMIN'), AiController.growthFollowUp);
 router.patch('/growth/settings', auth('SUPER_ADMIN'), AiController.growthSettings);
 
+// AI chat (stage 4): the Super Admin only, and only their own chats. Answers can propose action cards, never execute.
+router.get('/chats', auth('SUPER_ADMIN'), AiController.chatList);
+router.post('/chats/messages', auth('SUPER_ADMIN'), AiController.chatSend);
+router.get('/chats/:id', auth('SUPER_ADMIN'), AiController.chatGet);
+
 export const AiRoutes = router;

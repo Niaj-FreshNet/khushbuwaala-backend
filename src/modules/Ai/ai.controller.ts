@@ -8,6 +8,7 @@ import { AiServices } from './ai.service';
 import { AiActionServices } from './ai.actions.service';
 import { AiPulseServices } from './ai.pulse.service';
 import { AiGrowthServices } from './ai.growth.service';
+import { AiChatServices } from './ai.chat.service';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
 const dayParam = (value: unknown, fallback: string): string => {
@@ -149,7 +150,22 @@ const growthSettings = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Growth settings saved', await AiGrowthServices.saveSettings(req.body, requireUser(req)));
 });
 
+const chatList = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Chats', await AiChatServices.list(requireUser(req)));
+});
+
+const chatGet = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Chat', await AiChatServices.getOne(idParam(req.params.id), requireUser(req)));
+});
+
+const chatSend = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Answered', await AiChatServices.send(req.body, requireUser(req)), httpStatus.CREATED);
+});
+
 export const AiController = {
+  chatList,
+  chatGet,
+  chatSend,
   growthView,
   growthFollowUp,
   growthSettings,
