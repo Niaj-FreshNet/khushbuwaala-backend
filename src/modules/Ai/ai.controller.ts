@@ -10,6 +10,8 @@ import { AiPulseServices } from './ai.pulse.service';
 import { AiGrowthServices } from './ai.growth.service';
 import { AiChatServices } from './ai.chat.service';
 import { AiInboxServices } from './ai.inbox.service';
+import { AiWeeklyServices } from './ai.weekly.service';
+import { lastWeek } from './ai.weekly.pure';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
 const dayParam = (value: unknown, fallback: string): string => {
@@ -185,7 +187,38 @@ const inboxSettings = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Inbox settings saved', await AiInboxServices.saveSettings(req.body ?? {}, requireUser(req)));
 });
 
+// ---- weekly boardroom (stage 6) ----
+
+/** The week's figures (default: the last complete Saturday-to-Friday week). */
+const weeklyInputs = catchAsync(async (req: Request, res: Response) => {
+  const weekEnd = dayParam(req.query.weekEnd, lastWeek(dhakaYmd(new Date())).weekEnd);
+  ok(res, 'Weekly inputs', await AiWeeklyServices.weeklyInputs(weekEnd));
+});
+
+const pushWeekly = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Weekly review saved', await AiWeeklyServices.upsertReport(req.body), httpStatus.CREATED);
+});
+
+const weeklyList = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Weekly reviews', await AiWeeklyServices.listReports(Number(req.query.limit) || 12));
+});
+
+const weeklyGet = catchAsync(async (req: Request, res: Response) => {
+  const w = String(req.params.weekEnd);
+  ok(res, 'Weekly review', await AiWeeklyServices.getReport(w === 'latest' ? w : dayParam(w, '')));
+});
+
+const weeklyMove = catchAsync(async (req: Request, res: Response) => {
+  const index = Number(req.params.index);
+  ok(res, 'Move updated', await AiWeeklyServices.updateMove(idParam(req.params.id), index, req.body ?? {}, requireUser(req)));
+});
+
 export const AiController = {
+  weeklyInputs,
+  pushWeekly,
+  weeklyList,
+  weeklyGet,
+  weeklyMove,
   inboxView,
   inboxThread,
   inboxDraft,

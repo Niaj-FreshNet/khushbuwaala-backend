@@ -1124,6 +1124,30 @@ model AiInboxReply {
   @@map("ai_inbox_replies")
 }
 
+// ---------------------------------------------------------------- Weekly boardroom (Phase 3 stage 6)
+
+// One review per business week (Saturday to Friday, Dhaka), written by the worker on Saturday. The figures are the
+// backend's and the worker's own arithmetic; the AI writes the words and picks next week's moves. A move that is an
+// ad or discount change is also an action card (`actionKey`), which still needs the Super Admin's Approve & Execute.
+// Re-running a week replaces its words but keeps what someone already did with a move of the same title.
+model AiWeeklyReport {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  weekStart String // YYYY-MM-DD, a Saturday
+  weekEnd   String   @unique // YYYY-MM-DD, the Friday the week ends on
+  headline  String
+  summary   String
+  sections  Json // [{ key: sales|products|customers|returns|ads|operations, text }]
+  scorecard Json // [{ subject, kind: ACTION|MOVE, verdict, note }]: last week's actions and moves, judged
+  moves     Json // [{ title, why, metric, expect, area, actionKey, status: OPEN|DONE|SKIPPED, note, doneAt, doneByName }]
+  figures   Json // tiles, tables and labelled figures, already formatted (shown as given)
+  model     String?
+  costUsd   Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("ai_weekly_reports")
+}
+
 // ── Customer messages (modules/Messaging, 2026-12-04) ──────────────────────────────────────
 // Templates the owner edits in the admin (one row per template key; the code's defaults are only
 // the starting text and the fallback), the outbox of every message, promotions and opt-outs.

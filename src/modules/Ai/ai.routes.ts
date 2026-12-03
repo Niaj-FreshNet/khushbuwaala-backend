@@ -61,4 +61,12 @@ router.get('/inbox/:id', auth('ADMIN', 'SUPER_ADMIN'), AiController.inboxThread)
 router.post('/inbox/:id/draft', auth('ADMIN', 'SUPER_ADMIN'), AiController.inboxDraft);
 router.post('/inbox/:id/reply', auth('SUPER_ADMIN'), AiController.inboxReply);
 
+// Weekly boardroom (stage 6). The worker reads the week's figures and sends its review (x-ai-key). Reading the review
+// and ticking off its moves: the Super Admin only (it shows product margins, which come from cost prices).
+router.get('/worker/weekly-inputs', aiKeyAuth, AiController.weeklyInputs);
+router.post('/worker/weekly', aiKeyAuth, AiController.pushWeekly);
+router.get('/weekly', auth('SUPER_ADMIN'), AiController.weeklyList);
+router.get('/weekly/:weekEnd', auth('SUPER_ADMIN'), AiController.weeklyGet);
+router.patch('/weekly/:id/moves/:index', auth('SUPER_ADMIN'), AiController.weeklyMove);
+
 export const AiRoutes = router;
