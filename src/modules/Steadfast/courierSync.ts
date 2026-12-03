@@ -18,6 +18,7 @@ import { prisma } from '../../../prisma/client';
 import { syncStockForStatusChange } from '../../utils/orderStock';
 import { errorMessage } from '../../utils/errorInfo';
 import type { OrderStatus, Prisma } from '@prisma/client';
+import { onOrderStatus } from '../Messaging/messaging.service';
 
 const BASE_URL = 'https://portal.packzy.com/api/v1';
 const headers = () => ({
@@ -184,6 +185,9 @@ export const applyCourierOutcome = async (orderId: string, o: Outcome) => {
     if (review && review !== order.courierReview) notes.push(`REVIEW: ${review}`);
 
     await tx.order.update({ where: { id: order.id }, data });
+    // queued now, sent a minute later only if the order still has this status (so a rolled-back
+    // change sends nothing)
+    if (next && next !== current) onOrderStatus(order.id, next, current);
     return notes.length ? `#${order.invoice}: ${notes.join('; ')}` : null;
   }, { maxWait: 10000, timeout: 20000 });
 };

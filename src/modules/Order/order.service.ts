@@ -11,7 +11,8 @@ import { DiscountServices } from '../Discount/discount.service';
 import { DashboardType, UpdateOrderPayload } from './order.interface';
 import { subDays, startOfDay, endOfDay, startOfMonth, format, startOfWeek, endOfWeek, subMonths } from "date-fns";
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
-import { sendOrderConfirmationEmail, sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
+import { sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
+import { onOrderPlaced, onOrderStatus } from '../Messaging/messaging.service';
 import { calculateOrderFinancials, FinanceServices, snapshotOrderCosts } from '../Finance/finance.service';
 import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
 import { isEnumValue } from '../../utils/enumValue';
@@ -545,15 +546,19 @@ const updateOrderStatus = async (orderId: string, payload: Record<string, unknow
   // courier return: what the customer still paid the rider (D-025)
   const returnCharge = parseReturnCharge(payload, status);
 
-  return prisma.$transaction(async (tx) => {
+  let previous: string | null = null;
+  const updated = await prisma.$transaction(async (tx) => {
     const existing = await tx.order.findUnique({ where: { id: orderId } });
     if (!existing) throw new AppError(httpStatus.NOT_FOUND, 'Order not found');
+    previous = existing.status;
     await syncStockForStatusChange(tx, existing, status);
     return tx.order.update({
       where: { id: orderId },
       data: { status: status as OrderStatus, ...(returnCharge !== undefined && { returnChargeCollected: returnCharge }) },
     });
   }, { maxWait: 10000, timeout: 15000 });
+  onOrderStatus(updated.id, updated.status, previous); // shipped / delivered messages (Messages → Automations)
+  return updated;
 };
 
 const updatePaymentStatus = async (orderId: string, payload: Record<string, unknown>) => {
@@ -739,6 +744,8 @@ const updateOrder = async (orderId: string, payload: UpdateOrderPayload, user: A
     },
     { timeout: 15000 }
   );
+
+  onOrderStatus(updated.id, updated.status, existing.status); // shipped / delivered messages
 
   // Finance reads the frozen cost snapshot: rebuild it when items or money changed (sales already
   // did this; website-order edits left Finance on the old items, e.g. #857211 on 2026-11-23).
@@ -1391,36 +1398,12 @@ export async function sendMetaCapiPurchase(order: CapiOrder, customerEmail?: str
 }
 
 async function dispatchOrderEmails(fullOrder: OrderRow) {
-  const ship = asAddress(fullOrder.shipping);
-  const bill = asAddress(fullOrder.billing);
-  const customerEmail = ship.email || bill.email || fullOrder.customer?.email || fullOrder.email;
-
-  const customerPhone = ship.phone || bill.phone || fullOrder.customer?.phone || fullOrder.phone;
-
-  if (customerEmail && !customerEmail.includes('@khushbuwaala.local')) {
-    sendOrderConfirmationEmail(customerEmail, fullOrder).catch((err) =>
-      console.error('❌ Failed to send order confirmation email to customer:', errorMessage(err))
-    );
-  }
-
+  // The customer's messages (email, and SMS/WhatsApp if switched on) go through the message queue:
+  // words in Messages → Templates, switches in Messages → Automations.
+  onOrderPlaced(fullOrder.id);
   const adminEmail = process.env.ADMIN_EMAIL || 'khushbuwaala@gmail.com';
   if (adminEmail) {
-    sendOrderNotificationToAdmin(adminEmail, {
-      ...fullOrder,
-      email: customerEmail || 'N/A',
-      address: ship.address || fullOrder.address || 'N/A',
-      district: ship.district || '',
-      phone: customerPhone || 'N/A',
-      date: new Date().toLocaleDateString('en-GB'),
-      note: fullOrder.additionalNotes || 'N/A',
-      cartItems: (fullOrder.orderItems || []).map((oi) => ({
-        productName: oi.product?.name || 'Product',
-        productImageUrls: [oi.product?.primaryImage || ''],
-        size: oi.variant?.size ? `${oi.variant.size} ${oi.variant.unit || ''}`.trim() : 'Standard',
-        quantity: oi.quantity,
-        price: Number(oi.price || 0),
-      })),
-    }).catch((err) =>
+    sendOrderNotificationToAdmin(adminEmail, fullOrder).catch((err) =>
       console.error('❌ Failed to send order notification email to admin:', errorMessage(err))
     );
   }

@@ -13,6 +13,7 @@ import {
   pickHomeReviews,
   withChoice,
 } from './homeReviews';
+import { nextRef } from '../../utils/shortRef';
 
 // A reviewer's email is for the shop only: it is never sent to the storefront.
 const withoutEmail = <T extends { email?: string | null }>(review: T): Omit<T, 'email'> => {
@@ -58,6 +59,7 @@ const createReview = async (userId: string | null, payload: IReview) => {
 
   const review = await prisma.review.create({
     data: {
+      ref: await nextRef('review'),
       rating: payload.rating,
       title: payload.title,
       email: payload.email?.trim() || null, // <--- Add this
@@ -76,7 +78,7 @@ const createReview = async (userId: string | null, payload: IReview) => {
 };
 
 const getAllReviews = async (queryParams: Record<string, unknown>) => {
-  const queryBuilder = new PrismaQueryBuilder(queryParams, ['title', 'comment']);
+  const queryBuilder = new PrismaQueryBuilder(queryParams, ['ref', 'title', 'comment', 'name']);
   const prismaQuery = queryBuilder
     .buildWhere()
     .buildSort()
@@ -105,7 +107,7 @@ const getAllReviews = async (queryParams: Record<string, unknown>) => {
 };
 
 const getAllReviewsAdmin = async (queryParams: Record<string, unknown>) => {
-  const queryBuilder = new PrismaQueryBuilder(queryParams, ['title', 'comment']);
+  const queryBuilder = new PrismaQueryBuilder(queryParams, ['ref', 'title', 'comment', 'name']);
   const prismaQuery = queryBuilder
     .buildWhere()
     .buildSort()

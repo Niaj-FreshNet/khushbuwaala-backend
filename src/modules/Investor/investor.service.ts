@@ -4,6 +4,7 @@ import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 import { Prisma, WithdrawalStatus } from '@prisma/client';
 import { isEnumValue } from '../../utils/enumValue';
+import { nextRef } from '../../utils/shortRef';
 
 const getInvestorDashboardData = async (userId: string, userRole: string, query: { startDate?: string; endDate?: string }) => {
     if (userRole !== 'INVESTOR' && userRole !== 'SUPER_ADMIN') {
@@ -79,6 +80,7 @@ const requestWithdrawal = async (userId: string, amount: number, method: string,
 
     return await prisma.investorWithdrawal.create({
         data: {
+          ref: await nextRef('investorWithdrawal'),
             investorId: investor.id,
             amount: Number(amount),
             method,

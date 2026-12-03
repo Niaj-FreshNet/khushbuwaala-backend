@@ -4,6 +4,7 @@ import { prisma } from '../../../prisma/client';
 import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
 import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
+import { nextRef } from '../../utils/shortRef';
 import { EXPENSE_CATEGORY_VALUES, UNCATEGORIZED } from './expense.constant';
 
 const normalizeCategory = (value: unknown): string | null => {
@@ -38,6 +39,7 @@ const createExpense = async (
 
   const expense = await prisma.expense.create({
     data: {
+      ref: await nextRef('expense'),
       expenseTime: when,
       title,
       description: description || '',
@@ -115,6 +117,7 @@ const getAllExpenses = async (queryParams: Record<string, unknown>, ownerId?: st
   if (searchTerm && searchTerm.trim()) {
     const s = searchTerm.trim();
     where.OR = [
+      { ref: s.replace(/^#/, '') }, // the expense number
       { title: { contains: s, mode: 'insensitive' } },
       { description: { contains: s, mode: 'insensitive' } },
       { reference: { contains: s, mode: 'insensitive' } },

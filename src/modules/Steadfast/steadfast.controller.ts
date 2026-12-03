@@ -7,6 +7,7 @@ import AppError from '../../errors/AppError';
 import httpStatus from 'http-status';
 import { asAddress } from '../../types/records';
 import type { Prisma } from '@prisma/client';
+import { onOrderStatus } from '../Messaging/messaging.service';
 
 /** A parcel as stored on a CourierPayout (courierSync.ts) */
 type StoredParcel = { consignmentId?: number; invoice?: string | null; codAmount?: number; status?: string; orderId?: string | null };
@@ -86,6 +87,7 @@ export const sendOrderToSteadfast = async (req: Request, res: Response, next: Ne
                     status: 'SHIPPED',
                 },
             });
+            onOrderStatus(orderId, 'SHIPPED', order.status); // "your order is on the way" (Messages → Automations)
         }
 
         res.status(200).json({

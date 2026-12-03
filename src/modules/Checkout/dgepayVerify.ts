@@ -9,7 +9,8 @@ import { prisma } from '../../../prisma/client';
 import { dgepayGateway } from './checkout.service';
 import { classifyDgepayStatus, orderAfterPayment, type DgepayOutcome } from './dgepayStatus';
 import { DiscountServices } from '../Discount/discount.service';
-import { sendOrderConfirmationEmail, sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
+import { sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
+import { onOrderPlaced } from '../Messaging/messaging.service';
 import { sendMetaCapiPurchase } from '../Order/order.service';
 import { snapshotOrderCosts } from '../Finance/finance.service';
 import { asAddress } from '../../types/records';
@@ -41,26 +42,9 @@ const afterConfirmed = (orderId: string) => {
     const customerEmail = ship.email || bill.email || order.customer?.email || order.email;
     const customerPhone = ship.phone || bill.phone || order.customer?.phone || order.phone;
 
-    if (customerEmail && !customerEmail.includes('@khushbuwaala.local')) {
-      sendOrderConfirmationEmail(customerEmail, order).catch((e) => console.error('[dgepay] confirmation email:', errorMessage(e)));
-    }
+    onOrderPlaced(order.id); // the customer's messages (Messages → Automations)
     const adminEmail = process.env.ADMIN_EMAIL || 'khushbuwaala@gmail.com';
-    sendOrderNotificationToAdmin(adminEmail, {
-      ...order,
-      email: customerEmail || 'N/A',
-      address: ship.address || order.address,
-      district: ship.district || '',
-      phone: customerPhone || 'N/A',
-      date: new Date().toLocaleDateString('en-GB'),
-      note: order.additionalNotes,
-      cartItems: (order.orderItems || []).map((oi) => ({
-        productName: oi.product?.name || 'Product',
-        productImageUrls: oi.product?.primaryImage ? [oi.product.primaryImage] : [],
-        size: oi.variant?.size ? `${oi.variant.size} ${oi.variant.unit || ''}`.trim() : 'Standard',
-        quantity: oi.quantity,
-        price: Number(oi.price || 0),
-      })),
-    }).catch((e) => console.error('[dgepay] admin email:', errorMessage(e)));
+    sendOrderNotificationToAdmin(adminEmail, order).catch((e) => console.error('[dgepay] admin email:', errorMessage(e)));
 
     sendMetaCapiPurchase(order, customerEmail ?? undefined, customerPhone ?? undefined).catch((e) =>
       console.error('[dgepay] Meta purchase event:', errorMessage(e))

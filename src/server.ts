@@ -6,6 +6,8 @@ import config from './config';
 import { Server } from 'http';
 import { startCourierSyncSchedule } from './modules/Steadfast/courierSync';
 import { startDgepayRecheckSchedule } from './modules/Checkout/dgepayVerify';
+import { startMessageSender } from './modules/Messaging/messaging.service';
+import { ensureRefCounters } from './utils/shortRef';
 
 let server: Server;
 
@@ -20,6 +22,8 @@ async function main() {
       console.log(`🚀 Server is running on ${port}`);
       startCourierSyncSchedule(); // Steadfast statuses + payouts every 30 min (production only)
       startDgepayRecheckSchedule(); // open online payments re-checked every 10 min (production only)
+      startMessageSender(); // customer messages: the outbox is sent every minute (production only)
+      ensureRefCounters().catch((e) => console.error('[refs] counters', e)); // short record numbers start at 100001
     });
   } catch (error) {
     console.error('❌ Failed to connect to the database', error);

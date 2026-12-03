@@ -4,7 +4,7 @@ import { PaymentState, Prisma } from '@prisma/client';
 import { isEnumValue } from '../../utils/enumValue';
 
 const getAllPaymentHistory = async (queryParams: Record<string, unknown>) => {
-  const queryBuilder = new PrismaQueryBuilder(queryParams, ['id', 'gatewayInvoice', 'gatewayPaymentId']);
+  const queryBuilder = new PrismaQueryBuilder(queryParams, ['ref', 'gatewayInvoice', 'gatewayPaymentId']);
   const prismaQuery = queryBuilder
     .buildWhere()
     .buildSort()

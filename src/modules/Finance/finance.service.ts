@@ -8,6 +8,7 @@ import {
 } from './finance.interface';
 import { PRODUCT_ERROR_MESSAGES } from '../Product/product.constant';
 import { asAddress } from '../../types/records';
+import { nextRef } from '../../utils/shortRef';
 import type { Prisma, ProductVariant } from '@prisma/client';
 
 // ---------- helpers (add near the top, below imports) ----------
@@ -167,6 +168,7 @@ const addStockPurchaseAndUpdateWAC = async (payload: IStockPurchaseInput) => {
         // 1. Log Purchase
         const purchase = await tx.stockPurchase.create({
             data: {
+              ref: await nextRef('stockPurchase'),
                 productId,
                 quantity,
                 unit,

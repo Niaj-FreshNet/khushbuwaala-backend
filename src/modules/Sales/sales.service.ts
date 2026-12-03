@@ -17,6 +17,7 @@ import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
 import { isEnumValue } from '../../utils/enumValue';
 import type { AuthUser } from '../../types';
 import type { UpdateOrderPayload } from '../Order/order.interface';
+import { onOrderStatus } from '../Messaging/messaging.service';
 
 // Treat “sales” as orders with a non-WEBSITE orderSource
 const MANUAL_SOURCES: OrderSource[] = [
@@ -706,10 +707,12 @@ const updateSaleStatus = async (
   if (payload.status) data.status = parseOrderStatus(payload.status);
   if (typeof payload.isPaid === 'boolean') data.isPaid = payload.isPaid;
 
+  let previous: string | null = null;
   const updated = await prisma.$transaction(async (tx) => {
     const existing = await tx.order.findUnique({ where: { id } });
     if (!existing) throw new AppError(httpStatus.NOT_FOUND, 'Sale not found');
     assertSalesmanOwns(existing, user);
+    previous = existing.status;
     if (payload.status) await syncStockForStatusChange(tx, existing, String(payload.status));
 
     return tx.order.update({
@@ -726,6 +729,8 @@ const updateSaleStatus = async (
       },
     });
   }, { maxWait: 10000, timeout: 15000 });
+
+  onOrderStatus(updated.id, updated.status, previous); // shipped / delivered messages (if switched on for sales)
 
   // Re-activated sale (e.g. CANCELED -> PENDING) with no snapshot → rebuild it
   await refreshCostSnapshotIfNeeded(id, String(updated.status), false);
@@ -878,6 +883,8 @@ const updateSale = async (orderId: string, payload: UpdateSalePayload, user: Aut
     },
     { timeout: 15000 }
   );
+
+  onOrderStatus(updated.id, updated.status, existing.status); // shipped / delivered messages (if switched on for sales)
 
   // Items edited → rebuild snapshot. Re-activated with no snapshot → rebuild too.
   await refreshCostSnapshotIfNeeded(

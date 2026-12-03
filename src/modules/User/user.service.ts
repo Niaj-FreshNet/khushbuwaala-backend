@@ -14,7 +14,7 @@ const getAllUsers = async (
   // staffOnly=true: every non-customer account (the role screen used to get only the newest 10
   // accounts and then hide customers, so older staff/investors were missing).
   const { staffOnly, ...rest } = queryParams;
-  const queryBuilder = new PrismaQueryBuilder(rest, ['name', 'email', 'phone']);
+  const queryBuilder = new PrismaQueryBuilder(rest, ['ref', 'name', 'email', 'phone']);
   queryBuilder.buildWhere().buildSort().buildPagination().buildSelect();
 
   const prismaQuery = queryBuilder.getQuery();

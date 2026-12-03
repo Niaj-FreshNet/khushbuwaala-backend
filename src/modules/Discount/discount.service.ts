@@ -3,6 +3,7 @@ import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
 import { prisma } from "../../../prisma/client";
 import type { Discount, Prisma } from "@prisma/client";
+import { nextRef } from '../../utils/shortRef';
 
 export interface IDiscountPayload {
   scope: "ORDER" | "PRODUCT" | "VARIANT";
@@ -73,6 +74,7 @@ export const DiscountServices = {
 
     return prisma.discount.create({
       data: {
+        ref: await nextRef('discount'),
         scope,
         productId: scope === "ORDER" ? undefined : productId,
         variantId: scope === "ORDER" ? undefined : variantId,

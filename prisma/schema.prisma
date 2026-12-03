@@ -77,6 +77,7 @@ type PerfumeNotes {
 
 model User {
   id                      String    @id @default(auto()) @map("_id") @db.ObjectId
+  ref                     String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
   name                    String
   email                   String    @unique
   password                String?
@@ -343,7 +344,7 @@ model Order {
 
   orderItemCosts OrderItemCost[]
 
-  consignmentId  Int?    // Unique only when set: partial unique index `consignmentId_1` in MongoDB (filter: consignmentId is a number). Prisma cannot describe a partial index, so no @unique here (db push would rebuild it as a plain unique index, which fails on the many empty values).
+  consignmentId  Int? // Unique only when set: partial unique index `consignmentId_1` in MongoDB (filter: consignmentId is a number). Prisma cannot describe a partial index, so no @unique here (db push would rebuild it as a plain unique index, which fails on the many empty values).
   trackingCode   String?
   trackingLink   String?
   deliveryCharge Float?  @default(0)
@@ -360,8 +361,8 @@ model Order {
   // Courier settlement (D-026): the Steadfast payout ("Cleared") that paid this parcel to us
   courierPayoutId     String?
   courierPaidAt       DateTime?
-  courierCodCollected Float?    // what Steadfast collected for this parcel (cod_amount)
-  courierReview       String?   // set when Steadfast and our order disagree; a person must check
+  courierCodCollected Float? // what Steadfast collected for this parcel (cod_amount)
+  courierReview       String? // set when Steadfast and our order disagree; a person must check
   courierSyncedAt     DateTime?
 
   createdAt DateTime @default(now())
@@ -412,6 +413,7 @@ model StockLog {
 
 model Payment {
   id      String  @id @default(auto()) @map("_id") @db.ObjectId
+  ref     String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
   orderId String? @db.ObjectId
 
   amount   Float
@@ -444,7 +446,8 @@ enum DiscountScope {
 }
 
 model Discount {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
+  id  String  @id @default(auto()) @map("_id") @db.ObjectId
+  ref String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
 
   scope DiscountScope @default(PRODUCT)
 
@@ -481,6 +484,7 @@ model OrderDiscount {
 
 model Expense {
   id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  ref         String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
   expenseTime DateTime      @default(now())
   amount      Float
   method      String
@@ -523,15 +527,20 @@ model Blog {
 }
 
 model Review {
-  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  ref         String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
   rating      Int
   title       String
   email       String?
   comment     String
   imageUrl    String?
-  isPublished Boolean @default(false)
-  productId   String  @db.ObjectId
-  userId      String? @db.ObjectId
+  isPublished Boolean  @default(false)
+  productId   String   @db.ObjectId
+  userId      String?  @db.ObjectId
+  // from the "review your order" link (modules/Messaging): the order, the name the customer typed, a real buyer
+  orderId     String?  @db.ObjectId
+  name        String?
+  verified    Boolean? @default(false)
 
   product Product @relation(fields: [productId], references: [id])
   user    User?   @relation(fields: [userId], references: [id])
@@ -581,6 +590,7 @@ type CostLine {
 // 1. Logs every time liquid stock is purchased/added
 model StockPurchase {
   id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  ref          String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
   productId    String     @db.ObjectId
   billNo       String?
   supplier     String?
@@ -688,6 +698,7 @@ model Investor {
 
 model InvestorWithdrawal {
   id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  ref         String? // short number people search by (utils/shortRef.ts); unique when set: partial unique index `ref_1`
   investorId  String           @db.ObjectId
   investor    Investor         @relation(fields: [investorId], references: [id], onDelete: Cascade)
   amount      Float
@@ -712,18 +723,18 @@ enum WithdrawalStatus {
 }
 
 model InvestorMonthlyProfit {
-  id               String   @id @default(auto()) @map("_id") @db.ObjectId
-  investorId       String   @db.ObjectId
-  investor         Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  investorId       String    @db.ObjectId
+  investor         Investor  @relation(fields: [investorId], references: [id], onDelete: Cascade)
   year             Int
   month            Int
   companyNetProfit Float
   shareAmount      Float
-  isDistributed    Boolean  @default(false)
+  isDistributed    Boolean   @default(false)
   // Audit: % used and when/who credited it (set on SUPER_ADMIN approval)
   sharePercentage  Float?
   distributedAt    DateTime?
-  distributedById  String?  @db.ObjectId
+  distributedById  String?   @db.ObjectId
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -763,13 +774,13 @@ model CourierPayout {
   id               String    @id @default(auto()) @map("_id") @db.ObjectId
   provider         String    @default("STEADFAST")
   payoutId         String    @unique // e.g. SFC-33238369
-  amount           Float     // cash collected from customers in this payout
-  method           String?   // Bank / Bkash / Nagad / Cash
+  amount           Float // cash collected from customers in this payout
+  method           String? // Bank / Bkash / Nagad / Cash
   dueBills         Float     @default(0) // our due bills deducted (e.g. return charges)
   paidBills        Float     @default(0)
   charges          Float     @default(0) // Steadfast COD charge
-  total            Float     // net sent to us
-  statusLabel      String    // ready / paid
+  total            Float // net sent to us
+  statusLabel      String // ready / paid
   courierCreatedAt DateTime?
   readyAt          DateTime?
   paidAt           DateTime?
@@ -784,14 +795,14 @@ model CourierPayout {
 }
 
 model LedgerAccessRequest {
-  id           String             @id @default(auto()) @map("_id") @db.ObjectId
-  userId       String             @db.ObjectId
-  status       LedgerAccessStatus @default(PENDING)
-  reason       String?
-  requestedAt  DateTime           @default(now())
-  decidedAt    DateTime?
-  decidedById  String?            @db.ObjectId
-  expiresAt    DateTime?
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String             @db.ObjectId
+  status      LedgerAccessStatus @default(PENDING)
+  reason      String?
+  requestedAt DateTime           @default(now())
+  decidedAt   DateTime?
+  decidedById String?            @db.ObjectId
+  expiresAt   DateTime?
 
   @@index([userId, status])
   @@map("ledger_access_requests")
@@ -813,7 +824,6 @@ model StorefrontSetting {
 
   @@map("storefront_settings")
 }
-
 
 // ============================================================
 // AI DAILY BRIEFING (written by the AI worker on the VPS)
@@ -875,13 +885,13 @@ model AiTask {
   title      String
   detail     String?
   area       String? // sales, ads, stock, page, courier, expenses, other
-  priority   Int     @default(2) // 1 high, 2 normal, 3 low
-  status     AiTaskStatus @default(OPEN)
+  priority   Int             @default(2) // 1 high, 2 normal, 3 low
+  status     AiTaskStatus    @default(OPEN)
   note       String?
   doneAt     DateTime?
-  doneById   String? @db.ObjectId
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  doneById   String?         @db.ObjectId
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
 
   @@index([day])
   @@index([briefingId])
@@ -906,8 +916,8 @@ enum AiActionStatus {
 }
 
 model AiAction {
-  id     String @id @default(auto()) @map("_id") @db.ObjectId
-  key    String @unique
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  key    String  @unique
   type   String // RECORD_AD_SPEND, ADS_SET_BUDGET, ADS_SET_STATUS, CREATE_DISCOUNT
   source String // BRIEFING, WATCHDOG, CHAT, WEEKLY, RULE
   day    String // Dhaka day it was proposed (YYYY-MM-DD)
@@ -923,7 +933,7 @@ model AiAction {
   expiresAt     DateTime
   busyAt        DateTime? // set while it is executing or being undone
   dryRunAt      DateTime? // last time it passed every check in dry-run mode (nothing changed)
-  decidedById   String?   @db.ObjectId
+  decidedById   String?        @db.ObjectId
   decidedByName String?
   decidedAt     DateTime?
   executedAt    DateTime?
@@ -931,7 +941,7 @@ model AiAction {
   error         String?
   undo          Json? // what is needed to put things back
   revertedAt    DateTime?
-  revertedById  String?   @db.ObjectId
+  revertedById  String?        @db.ObjectId
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1112,4 +1122,103 @@ model AiInboxReply {
   @@index([conversationId, at])
   @@index([at])
   @@map("ai_inbox_replies")
+}
+
+// ── Customer messages (modules/Messaging, 2026-12-04) ──────────────────────────────────────
+// Templates the owner edits in the admin (one row per template key; the code's defaults are only
+// the starting text and the fallback), the outbox of every message, promotions and opt-outs.
+
+model MessageTemplate {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique // e.g. "order_shipped.email"
+  subject     String?
+  preheader   String?
+  heading     String?
+  body        String
+  buttonText  String?
+  buttonUrl   String?
+  footer      String?
+  html        String? // a whole email written by hand (replaces the layout when set)
+  enabled     Boolean  @default(true)
+  waTemplate  String? // approved WhatsApp Cloud API template name, for automatic WhatsApp
+  updatedById String?  @db.ObjectId
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("message_templates")
+}
+
+model MessageSetting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  value       Json
+  updatedById String?  @db.ObjectId
+  updatedAt   DateTime @updatedAt
+
+  @@map("message_settings")
+}
+
+model MessageLog {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  dedupeKey   String? // one message per real-world thing (e.g. "order:<id>:shipped:email"); partial unique index
+  event       String // order_shipped, order_delivered, campaign, manual, test …
+  channel     String // EMAIL | SMS | WHATSAPP
+  templateKey String?
+  to          String
+  toName      String?
+  orderId     String?   @db.ObjectId
+  invoice     String?
+  campaignId  String?   @db.ObjectId
+  subject     String?
+  body        String
+  html        String?
+  status      String // QUEUED | SENDING | SENT | FAILED | MANUAL | DONE | SKIPPED | CANCELED
+  note        String?
+  sendAfter   DateTime  @default(now())
+  sentAt      DateTime?
+  provider    String?
+  providerId  String?
+  attempts    Int       @default(0)
+  byId        String?   @db.ObjectId
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, sendAfter])
+  @@index([orderId])
+  @@index([campaignId])
+  @@map("message_logs")
+}
+
+model MessageCampaign {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  ref         String?
+  name        String
+  channel     String // EMAIL | SMS | WHATSAPP
+  subject     String?
+  preheader   String?
+  heading     String?
+  body        String
+  buttonText  String?
+  buttonUrl   String?
+  audience    Json // the filter: see messaging.pure.ts AudienceFilter
+  couponCode  String?
+  status      String    @default("DRAFT") // DRAFT | SCHEDULED | SENDING | SENT | CANCELED
+  scheduledAt DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  counts      Json?
+  byId        String?   @db.ObjectId
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("message_campaigns")
+}
+
+model MessageOptOut {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  contact   String   @unique // lower-case email or 8801XXXXXXXXX
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@map("message_opt_outs")
 }

@@ -14,6 +14,7 @@ import {
 } from '../../helpers/emailSender/emails';
 import AppError from '../../errors/AppError';
 import { logInvestorAdjustments } from '../Investor/investor.service';
+import { nextRef } from '../../utils/shortRef';
 
 // Inside auth.service.ts
 
@@ -69,6 +70,7 @@ const register = async (payload: IUser & { role?: Role }) => {
     result = await prisma.user.create({
       data: {
         ...payload,
+        ref: await nextRef('user'), // after the spread: a sign-up form cannot choose its own number
         email,
         password: hashedPassword,
         role: requestedRole,
@@ -415,6 +417,7 @@ const makeAdmin = async (payload: IUserPayload) => {
   } else {
     result = await prisma.user.create({
       data: {
+        ref: await nextRef('user'),
         name,
         email,
         password: await bcrypt.hash(password, Number(config.salt_round)),
@@ -442,6 +445,7 @@ const makeSalesman = async (payload: IUserPayload) => {
   } else {
     result = await prisma.user.create({
       data: {
+        ref: await nextRef('user'),
         name,
         email,
         password: await bcrypt.hash(password, Number(config.salt_round)),
@@ -559,6 +563,7 @@ const socialLogin = async (payload: { email: string; name: string }) => {
   if (!user) {
     user = await prisma.user.create({
       data: {
+        ref: await nextRef('user'),
         name: payload.name,
         email: payload.email,
         isVerified: true,

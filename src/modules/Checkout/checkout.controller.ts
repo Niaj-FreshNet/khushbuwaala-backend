@@ -10,6 +10,7 @@ import { makeInvoice } from "./checkout.utils";
 import { errorMessage, httpErrorOf } from '../../utils/errorInfo';
 import { asAddress } from '../../types/records';
 import type { Prisma } from '@prisma/client';
+import { nextRef } from '../../utils/shortRef';
 
 export const CheckoutController = {
   // ==========================================
@@ -67,6 +68,7 @@ export const CheckoutController = {
 
     const payment = await prisma.payment.create({
       data: {
+        ref: await nextRef('payment'),
         orderId: order.id,
         amount: amount,
         provider: "DGEPAY",
