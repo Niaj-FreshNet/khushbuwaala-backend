@@ -10,6 +10,9 @@ const router = Router();
 router.get('/worker/daily-inputs', aiKeyAuth, AiController.dailyInputs);
 router.post('/worker/briefings', aiKeyAuth, AiController.pushBriefing);
 router.get('/worker/briefings/:day', aiKeyAuth, AiController.workerBriefing);
+// The worker may propose actions and read what became of them. It can never approve or execute one.
+router.post('/worker/actions', aiKeyAuth, AiController.stageActions);
+router.get('/worker/actions', aiKeyAuth, AiController.workerActions);
 
 // The admin panel's "AI Daily Briefing" tab.
 router.get('/briefings', auth('ADMIN', 'SUPER_ADMIN'), AiController.listBriefings);
@@ -20,5 +23,16 @@ router.patch('/tasks/:id', auth('ADMIN', 'SUPER_ADMIN'), AiController.updateTask
 router.patch('/briefings/:id/page-post', auth('SUPER_ADMIN'), AiController.editPost);
 router.post('/briefings/:id/page-post/skip', auth('SUPER_ADMIN'), AiController.skipPost);
 router.post('/briefings/:id/page-post/publish', auth('SUPER_ADMIN'), AiController.publishPost);
+
+// AI actions. Reading: admins. Approving, rejecting, undoing and settings: the Super Admin only.
+router.get('/actions', auth('ADMIN', 'SUPER_ADMIN'), AiController.listActions);
+router.get('/actions/log', auth('ADMIN', 'SUPER_ADMIN'), AiController.actionLog);
+router.get('/actions/settings', auth('ADMIN', 'SUPER_ADMIN'), AiController.actionSettings);
+router.patch('/actions/settings', auth('SUPER_ADMIN'), AiController.saveActionSettings);
+router.get('/actions/:id', auth('ADMIN', 'SUPER_ADMIN'), AiController.getAction);
+router.post('/actions/:id/refresh', auth('ADMIN', 'SUPER_ADMIN'), AiController.refreshAction);
+router.post('/actions/:id/execute', auth('SUPER_ADMIN'), AiController.executeAction);
+router.post('/actions/:id/reject', auth('SUPER_ADMIN'), AiController.rejectAction);
+router.post('/actions/:id/revert', auth('SUPER_ADMIN'), AiController.revertAction);
 
 export const AiRoutes = router;

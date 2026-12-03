@@ -5,12 +5,19 @@ import sendResponse from '../../utils/sendResponse';
 import AppError from '../../errors/AppError';
 import { requireUser } from '../../utils/requestUser';
 import { AiServices } from './ai.service';
+import { AiActionServices } from './ai.actions.service';
 import { dhakaYmd, ymdMinus } from './ai.pure';
 
 const dayParam = (value: unknown, fallback: string): string => {
   const v = typeof value === 'string' && value ? value : fallback;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new AppError(httpStatus.BAD_REQUEST, 'Use a date as YYYY-MM-DD.');
   return v;
+};
+
+/** A record id from the URL: a clear 400 instead of a database error when it is not one. */
+const idParam = (value: unknown): string => {
+  if (typeof value !== 'string' || !/^[0-9a-f]{24}$/i.test(value)) throw new AppError(httpStatus.BAD_REQUEST, 'That is not a valid id.');
+  return value;
 };
 
 const ok = <T>(res: Response, message: string, data: T, statusCode: number = httpStatus.OK) =>
@@ -61,6 +68,53 @@ const publishPost = catchAsync(async (req: Request, res: Response) => {
   ok(res, 'Published on the Page', await AiServices.publishPost(req.params.id, user.id));
 });
 
+// ---- AI actions: the worker proposes (x-ai-key), the Super Admin approves, the backend executes ----
+
+const stageActions = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Actions received', await AiActionServices.stage(req.body), httpStatus.CREATED);
+});
+
+const workerActions = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Actions', await AiActionServices.sinceDay(dayParam(req.query.since, ymdMinus(dhakaYmd(new Date()), 1))));
+});
+
+const listActions = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Actions', await AiActionServices.list(String(req.query.scope || 'open'), Number(req.query.limit) || 30));
+});
+
+const getAction = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Action', await AiActionServices.getOne(idParam(req.params.id)));
+});
+
+const actionLog = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Audit trail', await AiActionServices.auditLog(Number(req.query.limit) || 50));
+});
+
+const actionSettings = catchAsync(async (_req: Request, res: Response) => {
+  ok(res, 'AI action settings', await AiActionServices.getSettings());
+});
+
+const saveActionSettings = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Settings saved', await AiActionServices.saveSettings(req.body ?? {}, requireUser(req)));
+});
+
+const refreshAction = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Checked again', await AiActionServices.refresh(idParam(req.params.id)));
+});
+
+const executeAction = catchAsync(async (req: Request, res: Response) => {
+  const done = await AiActionServices.execute(idParam(req.params.id), requireUser(req));
+  ok(res, done.dryRun ? 'Dry run passed: every check is fine and nothing was changed' : 'Done', done);
+});
+
+const rejectAction = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Rejected', await AiActionServices.reject(idParam(req.params.id), requireUser(req), req.body?.note));
+});
+
+const revertAction = catchAsync(async (req: Request, res: Response) => {
+  ok(res, 'Undone', await AiActionServices.revert(idParam(req.params.id), requireUser(req)));
+});
+
 export const AiController = {
   dailyInputs,
   pushBriefing,
@@ -71,4 +125,15 @@ export const AiController = {
   editPost,
   skipPost,
   publishPost,
+  stageActions,
+  workerActions,
+  listActions,
+  getAction,
+  actionLog,
+  actionSettings,
+  saveActionSettings,
+  refreshAction,
+  executeAction,
+  rejectAction,
+  revertAction,
 };

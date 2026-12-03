@@ -10,6 +10,7 @@ import { getFinancialSummary } from '../Finance/finance.service';
 import { ExpenseServices } from '../Expense/expense.service';
 import { getLastCourierSync } from '../Steadfast/courierSync';
 import { BriefingPayload, briefingPayload, postProblems, ymdMinus } from './ai.pure';
+import { AiActionServices } from './ai.actions.service';
 
 const ONLINE_SOURCES = new Set(['WEBSITE']);
 
@@ -43,6 +44,63 @@ const ordersByChannel = async (from: string, to: string) => {
   };
 };
 
+/** Website orders old enough to have settled (placed 7 to 36 days before `day`): how many were delivered,
+ *  lost before shipping or came back, and what the delivered ones earned. Totals only. */
+const settledCohort = async (day: string) => {
+  const from = ymdMinus(day, 36);
+  const to = ymdMinus(day, 7);
+  const orders = await prisma.order.findMany({
+    where: { orderSource: 'WEBSITE', orderTime: { gte: dhakaDayStart(from), lte: dhakaDayEnd(to) } },
+    select: { id: true, status: true, consignmentId: true, amount: true, shippingCost: true, discountAmount: true },
+  });
+  const sales = (o: (typeof orders)[number]) => o.amount - (o.shippingCost ?? 0);
+  const delivered = orders.filter((o) => o.status === 'DELIVERED' || o.status === 'COMPLETED');
+  const lost = orders.filter((o) => o.status === 'CANCELED' || o.status === 'RETURNED');
+  const itemProfit = delivered.length
+    ? await prisma.orderItemCost.aggregate({ where: { orderId: { in: delivered.map((o) => o.id) } }, _sum: { profit: true } })
+    : null;
+  return {
+    from,
+    to,
+    placed: orders.length,
+    delivered: delivered.length,
+    lostBeforeShipping: lost.filter((o) => !o.consignmentId).length,
+    cameBack: lost.filter((o) => !!o.consignmentId).length,
+    stillOpen: orders.length - delivered.length - lost.length,
+    deliveredSales: Math.round(delivered.reduce((s, o) => s + sales(o), 0)),
+    // item profit (price minus liquid and packaging cost) less order-level discounts; before courier costs and overheads
+    deliveredItemProfit: Math.round((itemProfit?._sum.profit ?? 0) - delivered.reduce((s, o) => s + (o.discountAmount ?? 0), 0)),
+    lostSales: Math.round(lost.reduce((s, o) => s + sales(o), 0)),
+  };
+};
+
+/** Stock against the last 30 days of sales, per product (stock is kept per product in its liquid unit, ml or gm). */
+const stockWatch = async (day: string) => {
+  const from = ymdMinus(day, 29);
+  const [products, used] = await Promise.all([
+    prisma.product.findMany({ where: { published: true }, select: { id: true, name: true, slug: true, stock: true, supplier: true } }),
+    prisma.stockLog.groupBy({
+      by: ['productId'],
+      where: { reason: 'SALE', createdAt: { gte: dhakaDayStart(from), lte: dhakaDayEnd(day) } },
+      _sum: { change: true },
+    }),
+  ]);
+  const use = new Map(used.map((u) => [u.productId, Math.abs(u._sum.change ?? 0)]));
+  const rows = products.map((p) => {
+    const used30 = Math.round(use.get(p.id) ?? 0);
+    const stock = Math.round(p.stock);
+    return { id: p.id, name: p.name, slug: p.slug, supplier: p.supplier, stock, used30, coverDays: used30 > 0 ? Math.max(0, Math.round(stock / (used30 / 30))) : null };
+  });
+  return {
+    from,
+    to: day,
+    selling: rows.filter((r) => r.used30 > 0).sort((a, b) => b.used30 - a.used30).slice(0, 12),
+    slow: rows.filter((r) => r.stock > 0 && (r.coverDays === null || r.coverDays > 180)).sort((a, b) => b.stock - a.stock).slice(0, 10),
+    negative: rows.filter((r) => r.stock < 0),
+    zeroStockCount: rows.filter((r) => r.stock <= 0).length,
+  };
+};
+
 /** Everything the worker needs for one day's briefing, from the admin's own calculations. */
 const dailyInputs = async (day: string) => {
   const w7 = ymdMinus(day, 6);
@@ -51,7 +109,7 @@ const dailyInputs = async (day: string) => {
   const w30 = ymdMinus(day, 29);
   const monthStart = `${day.slice(0, 7)}-01`;
 
-  const [fDay, f7, fPrev7, f30, fMonth, oDay, o7, oPrev7, eDay, e7, e30, reviewCount, payouts30] = await Promise.all([
+  const [fDay, f7, fPrev7, f30, fMonth, oDay, o7, oPrev7, eDay, e7, e30, reviewCount, payouts30, cohort, stock, actions] = await Promise.all([
     getFinancialSummary({ startDate: day, endDate: day }),
     getFinancialSummary({ startDate: w7, endDate: day }),
     getFinancialSummary({ startDate: p7from, endDate: p7to }),
@@ -69,6 +127,9 @@ const dailyInputs = async (day: string) => {
       _count: { _all: true },
       _sum: { amount: true, charges: true, dueBills: true, total: true, parcelCount: true },
     }),
+    settledCohort(day),
+    stockWatch(day),
+    AiActionServices.workerContext(),
   ]);
 
   return {
@@ -77,6 +138,9 @@ const dailyInputs = async (day: string) => {
     finance: { day: fDay, last7: f7, previous7: fPrev7, last30: f30, monthToDate: fMonth },
     orders: { day: oDay, last7: o7, previous7: oPrev7 },
     expenses: { day: eDay, last7: e7, last30: e30 },
+    cohort,
+    stock,
+    actions,
     courier: {
       ordersNeedingReview: reviewCount,
       lastSync: getLastCourierSync(),

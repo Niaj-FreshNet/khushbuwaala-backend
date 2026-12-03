@@ -887,3 +887,86 @@ model AiTask {
   @@index([briefingId])
   @@map("ai_tasks")
 }
+
+// ============================================================
+// AI ACTIONS (Phase 3): the AI proposes, a Super Admin approves, the backend executes
+// ============================================================
+// One row per proposal ("action card"). `key` makes a proposal for the same real-world thing
+// (for example one day's ad spend) update the open card instead of adding a second one.
+// Limits live in modules/Ai/ai.actions.pure.ts; nothing here runs without the Super Admin's click.
+
+enum AiActionStatus {
+  PROPOSED
+  EXECUTING
+  EXECUTED
+  FAILED
+  REJECTED
+  EXPIRED
+  REVERTED
+}
+
+model AiAction {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  key    String @unique
+  type   String // RECORD_AD_SPEND, ADS_SET_BUDGET, ADS_SET_STATUS, CREATE_DISCOUNT
+  source String // BRIEFING, WATCHDOG, CHAT, WEEKLY, RULE
+  day    String // Dhaka day it was proposed (YYYY-MM-DD)
+  title  String
+  why    String?
+  expect String?
+
+  payload Json // the exact parameters, checked against the type's schema
+  preview Json? // { lines: [{ label, before, after, note }], problems: [text] } from the last check
+  risk    String @default("LOW")
+
+  status        AiActionStatus @default(PROPOSED)
+  expiresAt     DateTime
+  busyAt        DateTime? // set while it is executing or being undone
+  dryRunAt      DateTime? // last time it passed every check in dry-run mode (nothing changed)
+  decidedById   String?   @db.ObjectId
+  decidedByName String?
+  decidedAt     DateTime?
+  executedAt    DateTime?
+  result        Json?
+  error         String?
+  undo          Json? // what is needed to put things back
+  revertedAt    DateTime?
+  revertedById  String?   @db.ObjectId
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs AiActionLog[]
+
+  @@index([status])
+  @@index([day])
+  @@map("ai_actions")
+}
+
+// Append-only audit trail: every proposal, check, approval, execution, failure, undo and settings change.
+// There is no route that edits or deletes these rows.
+model AiActionLog {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  actionId  String?   @db.ObjectId
+  action    AiAction? @relation(fields: [actionId], references: [id])
+  at        DateTime  @default(now())
+  event     String // STAGED, UPDATED, BLOCKED, DRY_RUN, APPROVED, EXECUTED, FAILED, REJECTED, EXPIRED, REVERTED, REVERT_FAILED, SETTINGS
+  actor     String // "worker", "system" or a user id
+  actorName String?
+  detail    Json?
+
+  @@index([actionId])
+  @@index([at])
+  @@map("ai_action_logs")
+}
+
+// Settings the Super Admin can change (key "actions": limits, dry run, the dollar rate).
+model AiSetting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  data        Json
+  updatedById String?  @db.ObjectId
+  updatedAt   DateTime @updatedAt
+
+  @@map("ai_settings")
+}
