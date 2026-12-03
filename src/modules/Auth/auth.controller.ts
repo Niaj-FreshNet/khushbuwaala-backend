@@ -127,13 +127,24 @@ const refreshToken = catchAsync(async (req, res) => {
 
   const result = await AuthServices.refreshToken(token);
 
+  // Renew the long-lived cookie too, so someone who uses the admin at least once a week is never
+  // asked to sign in again (it used to run out 7 days after signing in, however often it was used).
+  if (result?.refreshToken) {
+    res.cookie('refreshToken', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+  }
+
   sendResponse(res, {
     statusCode: result ? 200 : 400,
     success: !!result,
     message: result
       ? 'Access Token Generated Successfully'
       : 'Access Token Generation Failed',
-    data: result || [],
+    data: result ? { accessToken: result.accessToken } : [],
   });
 });
 

@@ -367,8 +367,9 @@ const refreshToken = async (refreshToken: string) => {
     config.access_token_secret as string,
     config.access_token_expires as string,
   );
+  const renewedRefreshToken = createToken(JwtPayload, config.refresh_token_secret as string, config.refresh_token_expires as string);
 
-  return { accessToken };
+  return { accessToken, refreshToken: renewedRefreshToken };
 };
 
 const resendVerifyEmail = async (email: string) => {
