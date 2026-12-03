@@ -106,6 +106,16 @@ export const tagsFor = (texts: string[]) => {
   return TAGS.filter(([, re]) => re.test(all)).map(([t]) => t);
 };
 
+/** What an earlier draft is worth now: answered (the shop wrote after it: hidden), stale (the customer wrote after it)
+ *  or current. `thread` is newest first. */
+export const draftState = (draftAt: Date, thread: ThreadMessage[]): 'CURRENT' | 'STALE' | 'ANSWERED' => {
+  const at = draftAt.getTime();
+  const shop = thread.find((m) => !m.fromCustomer);
+  if (shop && Date.parse(shop.at) > at) return 'ANSWERED';
+  const customer = thread.find((m) => m.fromCustomer);
+  return customer && Date.parse(customer.at) > at ? 'STALE' : 'CURRENT';
+};
+
 // ---------------------------------------------------------------- the queue
 
 export type ChatState = 'WAITING' | 'MISSED' | 'ANSWERED';

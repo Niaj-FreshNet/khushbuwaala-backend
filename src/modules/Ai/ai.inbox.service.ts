@@ -29,6 +29,7 @@ import {
   cleanInbox,
   conversationIdOk,
   customerOf,
+  draftState,
   draftInput,
   inboxDailyUsd,
   inboxPatch,
@@ -193,6 +194,9 @@ const thread = async (id: string, platformRaw: unknown, user: AuthUser) => {
   const messages = threadOf(conv, ids);
   const item = queueItem(conv, platform, ids, now);
   const draft = await latestDraft(id);
+  const seen = draft ? draftState(draft.at, messages) : null;
+  // a draft the shop has answered since is not shown again
+  const draftView = draft && seen !== 'ANSWERED' ? { ...draft, stale: seen === 'STALE' } : null;
   const settings = await loadSettings();
   const replies = await prisma.aiInboxReply.findMany({ where: { conversationId: id }, orderBy: { at: 'desc' }, take: 5, select: { id: true, text: true, status: true, error: true, byName: true, at: true } });
   return {
@@ -203,7 +207,7 @@ const thread = async (id: string, platformRaw: unknown, user: AuthUser) => {
     windowLeftMinutes: windowLeft(messages, now),
     tags: item?.tags ?? [],
     messages: [...messages].reverse(),
-    draft: draft ? { ...draft, stale: draft.lastMessageId !== (messages[0]?.id ?? null) } : null,
+    draft: draftView,
     replies,
     canSend: settings.sendEnabled && user.role === 'SUPER_ADMIN',
   };

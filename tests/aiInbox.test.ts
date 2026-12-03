@@ -6,6 +6,7 @@ import {
   catalogText,
   cleanInbox,
   conversationIdOk,
+  draftState,
   inboxDailyUsd,
   maskNames,
   parseDraft,
@@ -160,4 +161,13 @@ test('a reply is sent only inside the 24-hour window, within the length limit an
   assert.equal(conversationIdOk('t_2829291'), true);
   assert.equal(conversationIdOk('aWdfZAG06MTpJR01lc3NhZA=='), true);
   assert.equal(conversationIdOk('../me/messages'), false);
+});
+
+test('a draft is current until the customer writes again, and hidden once the shop has answered', () => {
+  const draftAt = new Date(now.getTime() - 10 * 60_000);
+  const m = (id: string, minutes: number, fromCustomer: boolean) => ({ id, at: ago(minutes), fromCustomer, text: 'x', attachments: [] });
+  assert.equal(draftState(draftAt, [m('1', 20, true)]), 'CURRENT');
+  assert.equal(draftState(draftAt, [m('2', 5, true), m('1', 20, true)]), 'STALE');
+  assert.equal(draftState(draftAt, [m('2', 5, false), m('1', 20, true)]), 'ANSWERED');
+  assert.equal(draftState(draftAt, [m('3', 2, true), m('2', 5, false), m('1', 20, true)]), 'ANSWERED');
 });
