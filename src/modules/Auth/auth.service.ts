@@ -15,6 +15,7 @@ import {
 import AppError from '../../errors/AppError';
 import { logInvestorAdjustments } from '../Investor/investor.service';
 import { nextRef } from '../../utils/shortRef';
+import { toLocalBdMobile } from '../../utils/bdPhone';
 
 // Inside auth.service.ts
 
@@ -28,6 +29,16 @@ const register = async (payload: IUser & { role?: Role }) => {
   if (!payload.password) {
     throw new AppError(400, "Password is required");
   }
+
+  // Mobile is optional at sign-up (no SMS yet). Saved as 01XXXXXXXXX, the way orders and profiles write it,
+  // so the customer never has to add it again in their profile.
+  const rawPhone = typeof payload.phone === "string" ? payload.phone.trim() : "";
+  const localPhone = rawPhone ? toLocalBdMobile(rawPhone) : null;
+  if (rawPhone && !localPhone) {
+    throw new AppError(400, "Please enter a valid Bangladeshi mobile number, like 01712345678");
+  }
+  const phone = localPhone ?? undefined;
+  const name = String(payload.name ?? "").trim();
 
   const hashedPassword = await bcrypt.hash(
     payload.password,
@@ -57,7 +68,8 @@ const register = async (payload: IUser & { role?: Role }) => {
     result = await prisma.user.update({
       where: { email },
       data: {
-        name: payload.name || existingUser.name,
+        name: name || existingUser.name,
+        ...(phone ? { phone } : {}),
         password: hashedPassword,
         role: requestedRole,
         isApproved: !requiresApproval, // false for Admin/Salesman/Investor until Super Admin approves
@@ -68,9 +80,11 @@ const register = async (payload: IUser & { role?: Role }) => {
     });
   } else {
     result = await prisma.user.create({
+      // Only these fields come from the form; everything else is set here (the body used to be spread in whole).
       data: {
-        ...payload,
-        ref: await nextRef('user'), // after the spread: a sign-up form cannot choose its own number
+        name,
+        ...(phone ? { phone } : {}),
+        ref: await nextRef('user'),
         email,
         password: hashedPassword,
         role: requestedRole,

@@ -5,6 +5,8 @@ export interface IUser {
   email: string;
   password: string;
   role: Role;
+  /** optional at sign-up; any Bangladeshi mobile form (01..., +880...) */
+  phone?: string | null;
 }
 
 export interface IUserPayload {

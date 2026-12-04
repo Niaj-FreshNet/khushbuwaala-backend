@@ -21,6 +21,13 @@ import { asAddress, type AddressJson, type OrderRow } from '../../types/records'
 import { errorMessage } from '../../utils/errorInfo';
 import { buildMetaPurchasePayload, type CapiOrder } from '../../utils/metaPurchase';
 
+import { toLocalBdMobile } from '../../utils/bdPhone';
+
+/** Messages the shop matches to show the error under the right box (keep the words "mobile number"). */
+export const CHECKOUT_PHONE_ERROR = 'Please enter a valid 11-digit mobile number (01XXXXXXXXX) so we can confirm and deliver your order.';
+export const CHECKOUT_BILLING_PHONE_ERROR = 'The billing mobile number is not valid. Use an 11-digit number (01XXXXXXXXX) or leave it empty.';
+
+
 const orderListInclude = {
   customer: {
     select: { id: true, name: true, email: true, phone: true, address: true, imageUrl: true },
@@ -232,6 +239,23 @@ const createOrderWithCartItems = async (payload: {
   } = payload;
 
   const rawEmail = (customerInfo?.email ?? "").trim().toLowerCase();
+
+  // 0️⃣ The customer's mobile must be a real Bangladeshi number: an order once came in with a 10-digit
+  // number and could not be confirmed or delivered. Any way of writing it is accepted (+880, 880, spaces,
+  // dashes, Bangla digits) and saved as 01XXXXXXXXX. The shop checks this first; this is the backstop.
+  const mainPhone = toLocalBdMobile(shippingAddress?.phone || customerInfo?.phone);
+  if (!mainPhone) {
+    throw new AppError(httpStatus.BAD_REQUEST, CHECKOUT_PHONE_ERROR);
+  }
+  if (customerInfo) customerInfo.phone = mainPhone;
+  if (shippingAddress) shippingAddress.phone = mainPhone;
+  if (billingAddress?.phone && String(billingAddress.phone).trim()) {
+    const billingPhone = toLocalBdMobile(billingAddress.phone);
+    if (!billingPhone) {
+      throw new AppError(httpStatus.BAD_REQUEST, CHECKOUT_BILLING_PHONE_ERROR);
+    }
+    billingAddress.phone = billingPhone;
+  }
 
   // 1️⃣ Cart items for this checkout
   const dbCartItems = await prisma.cartItem.findMany({
