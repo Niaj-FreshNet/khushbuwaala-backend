@@ -132,7 +132,7 @@ What to return (with the tool):
 - name: the full product name spelt in Bangla letters, the way a Bangladeshi would say it (for example "ডিওর সভাজ", "খুশবুওয়ালা হোয়াইট উদ"). This is a spelling for display and search, not a translation.
 - aliases: 3 to 10 other ways customers might type this product: other Bangla spellings and Banglish (English letters) spellings, short forms. No words that only describe scent families.
 - description: the Bangla product story/description (HTML).
-- metaTitle: a Bangla page title for Google, at most 60 characters, including the English product name.
+- metaTitle: a Bangla page title for Google, at most 60 characters, including the English product name. Do not add the shop name: the site adds "| খুশবুওয়ালা" itself.
 - metaDescription: one or two Bangla sentences for Google results, at most 155 characters, no prices.
 - note: anything staff should check (a fact you were unsure of). Empty if nothing.`;
 
