@@ -131,12 +131,12 @@ export const FACT_PLACES: Partial<Record<PolicySlug, string[]>> = {
     'The scent guide chat and the AI inbox drafts quote the same charges and times (within 1 day in Dhaka, 1–2 days outside).',
   ],
   'exchange-policy': [
-    'Refund policy page: the same 7-day window and 48-hour notice.',
+    'Refund policy page: the same 7-day window.',
     'Shop words (storefront en.ts / bn.ts): "Exchange within 7 days" badges, and the product page promise "notify us within 7 days" for a broken, leaked or wrong perfume.',
     'The scent guide chat: broken, leaked or wrong perfume → tell the shop within 7 days.',
   ],
   'refund-policy': [
-    'Exchange policy page: the same 7-day window and 48-hour notice.',
+    'Exchange policy page: the same 7-day window.',
     'Shop words (storefront en.ts / bn.ts): "Exchange within 7 days" badges and the product page promise.',
     'The scent guide chat: broken, leaked or wrong perfume → tell the shop within 7 days.',
   ],
