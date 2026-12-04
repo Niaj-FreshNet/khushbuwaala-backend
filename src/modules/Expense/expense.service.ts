@@ -315,7 +315,7 @@ export const advanceName = (title: string): string | null => {
 
 /**
  * What the Add Expense page needs to make daily entry quick: the things this shop records most
- * (last 180 days) with their usual category, method and last amount; the people who take
+ * (last 365 days) with their usual category, method and last amount; the people who take
  * advances; today's and this month's totals; the latest entries. ownerId: a salesman sees only
  * their own entries.
  */
@@ -328,7 +328,7 @@ const getQuickPicks = async (ownerId?: string) => {
 
   const [history, monthRows, recent] = await Promise.all([
     prisma.expense.findMany({
-      where: { ...live, expenseTime: { gte: new Date(now.getTime() - 180 * 86400_000) } },
+      where: { ...live, expenseTime: { gte: new Date(now.getTime() - 365 * 86400_000) } },
       orderBy: { expenseTime: 'desc' },
       take: 600,
       select: { title: true, category: true, method: true, amount: true, isPaid: true, expenseTime: true },
@@ -373,7 +373,7 @@ const getQuickPicks = async (ownerId?: string) => {
   }
   const ageDays = (d: Date) => (now.getTime() - d.getTime()) / 86400_000;
   const topPicks = [...picks.values()]
-    .filter((p) => p.count >= 2 || ageDays(p.lastTime) <= 30)
+    .filter((p) => p.count >= 2 || ageDays(p.lastTime) <= 45)
     .sort((a, b) => b.count - a.count || b.lastTime.getTime() - a.lastTime.getTime())
     .slice(0, 12);
 
