@@ -7,6 +7,7 @@ import { Server } from 'http';
 import { startCourierSyncSchedule } from './modules/Steadfast/courierSync';
 import { startDgepayRecheckSchedule } from './modules/Checkout/dgepayVerify';
 import { startMessageSender } from './modules/Messaging/messaging.service';
+import { startProductStudioRunner } from './modules/ProductStudio/productStudio.service';
 import { ensureRefCounters } from './utils/shortRef';
 
 let server: Server;
@@ -23,6 +24,7 @@ async function main() {
       startCourierSyncSchedule(); // Steadfast statuses + payouts every 30 min (production only)
       startDgepayRecheckSchedule(); // open online payments re-checked every 10 min (production only)
       startMessageSender(); // customer messages: the outbox is sent every minute (production only)
+      startProductStudioRunner(); // AI product studio: researches queued product names one at a time (production only)
       ensureRefCounters().catch((e) => console.error('[refs] counters', e)); // short record numbers start at 100001
     });
   } catch (error) {

@@ -25,6 +25,7 @@ import { WishlistRoutes } from '../modules/Wishlist/wishlist.routes';
 import { StorefrontRoutes } from '../modules/Storefront/storefront.routes';
 import { AiRoutes } from '../modules/Ai/ai.routes';
 import { ScentReviewRoutes } from '../modules/ScentReview/scentReview.routes';
+import { ProductStudioRoutes } from '../modules/ProductStudio/productStudio.routes';
 import { MessagingRoutes } from '../modules/Messaging/messaging.routes';
 
 const router = express.Router();
@@ -139,6 +140,10 @@ const moduleRoutes = [
   {
     path: '/scent-reviews',
     route: ScentReviewRoutes,
+  },
+  {
+    path: '/product-studio',
+    route: ProductStudioRoutes,
   },
 ];
 moduleRoutes.forEach((route) => router.use(route.path, route.route));

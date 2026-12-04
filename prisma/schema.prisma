@@ -1320,3 +1320,34 @@ model ScentReview {
 
   @@map("scent_reviews")
 }
+
+// AI Product Studio (modules/ProductStudio, 2026-12-04): one row per product name staff want added.
+// The AI researches it in the background (web search; every source must be a page the search really
+// returned), staff check and fix it, then create the product. Scent facts go through Scent review.
+model ProductDraft {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  name        String // what staff typed
+  hint        String? // e.g. the original perfume ("Rasasi Hawas Ice") or the maker
+  note        String? // staff/owner note for the AI (e.g. how our own oil smells)
+  categoryId  String?   @db.ObjectId // category chosen when queued (else the AI suggests one)
+  source      String? // where the name came from: TYPED | PAGE:<url>
+  batch       String? // one paste or one import = one batch
+  status      String    @default("QUEUED") // QUEUED | RESEARCHING | READY | FAILED | CREATED | DISCARDED
+  attempts    Int       @default(0)
+  startedAt   DateTime?
+  research    Json? // the checked AI result (see productStudio.pure.ts checkResearch)
+  edits       Json? // staff edits saved before creating
+  error       String?
+  model       String?
+  costUsd     Float     @default(0)
+  productId   String?   @db.ObjectId // the product made from it
+  reviewId    String?   @db.ObjectId // its Scent review
+  createdBy   String?
+  createdById String?   @db.ObjectId
+  history     Json      @default("[]")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@map("product_drafts")
+}
