@@ -309,7 +309,7 @@ export const advanceName = (title: string): string | null => {
   const m = title.trim().match(/^(?:advance\s*:|borrowed\s+by|borrow(?:ed)?\s+from|loan\s*:)\s*([^\-–(,:]+)/i);
   if (!m) return null;
   const name = m[1].trim().replace(/\s+/g, ' ');
-  if (!name || name.length > 30) return null;
+  if (!name || name.length > 30 || /khushbu/i.test(name)) return null; // the shop itself is not a person
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 
