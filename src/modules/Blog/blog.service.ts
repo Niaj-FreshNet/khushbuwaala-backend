@@ -173,7 +173,8 @@ const getBlog = async (slug: string) => {
   const blog = await prisma.blog.findUnique({
     where: { slug, isPublish: true },
     include: {
-      user: { select: { id: true, name: true, imageUrl: true, email: true } },
+      // public route: never send the author's email to visitors
+      user: { select: { id: true, name: true, imageUrl: true } },
     },
   });
 
