@@ -1351,3 +1351,80 @@ model ProductDraft {
   @@index([status, createdAt])
   @@map("product_drafts")
 }
+
+// Khushbuwaali scent consultant (modules/Consultant, 2026-12-05): a shop visitor's conversation with the AI
+// consultant. visitorId = random id kept in the visitor's browser; userId once they are signed in.
+// No phone numbers or addresses are kept here (masked before saving).
+model ConsultantChat {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  visitorId    String
+  userId       String?  @db.ObjectId
+  preview      Boolean  @default(false) // made in preview mode (staff testing, unverified data allowed)
+  lang         String   @default("en")
+  quiz         Json? // the quick-tap answers
+  picks        String[] // product slugs recommended in this chat (newest last)
+  messageCount Int      @default(0)
+  costUsd      Float    @default(0)
+  page         String? // where the chat was opened (product slug, shop, home)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([visitorId])
+  @@index([userId])
+  @@map("consultant_chats")
+}
+
+model ConsultantMessage {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  chatId   String   @db.ObjectId
+  role     String // USER | ASSISTANT
+  text     String
+  picks    String[] // product slugs the answer recommended (checked against the catalogue)
+  blogs    String[] // blog slugs it suggested
+  model    String?
+  costUsd  Float?
+  rating   Int? // 1 helpful, -1 not helpful
+  feedback String? // "this is wrong" note from the visitor
+  at       DateTime @default(now())
+
+  @@index([chatId, at])
+  @@map("consultant_messages")
+}
+
+// Khushbuwaali at Home (modules/HomeVisit, 2026-12-05): a Dhaka customer books a visit; our person brings
+// testers and stock. No advance payment: the shop calls to confirm, the fee is collected with the purchase.
+model HomeVisit {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  ref          String? // short number (utils/shortRef.ts kind homeVisit)
+  status       String   @default("REQUESTED") // REQUESTED | CONFIRMED | ON_THE_WAY | DONE | CANCELED | NO_SHOW
+  name         String
+  phone        String // 01XXXXXXXXX
+  area         String
+  address      String
+  date         String // YYYY-MM-DD (Dhaka)
+  slot         String // e.g. "16:00-18:00"
+  tryItems     Json     @default("[]") // [{productId, slug, name}]
+  surprise     Boolean  @default(true) // the visitor may bring suggestions too
+  note         String?
+  lang         String   @default("en")
+  source       String   @default("WEB") // WEB | CONSULTANT | ADMIN
+  chatId       String?  @db.ObjectId
+  userId       String?  @db.ObjectId
+  visitorId    String?
+  feeRegular   Float    @default(0)
+  feeCharged   Float    @default(0) // what the customer pays for the visit (set from settings at booking)
+  feeNote      String?
+  staffName    String? // the Khushbuwaali who goes
+  orderInvoice String? // the sale made at the visit
+  saleAmount   Float?
+  result       String? // SOLD | NOT_SOLD
+  adminNote    String?
+  history      Json     @default("[]") // [{at, by, what}]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([date, slot])
+  @@index([phone])
+  @@index([status])
+  @@map("home_visits")
+}

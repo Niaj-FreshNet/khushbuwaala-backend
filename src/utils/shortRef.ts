@@ -5,7 +5,7 @@ import { prisma } from '../../prisma/client';
  * 6 digits counting up from 100001, one counter per kind of record, kept in the `counters`
  * collection. Numbers are never reused; a failed save just skips one.
  */
-export const REF_KINDS = ['expense', 'payment', 'stockPurchase', 'investorWithdrawal', 'discount', 'review', 'user', 'campaign'] as const;
+export const REF_KINDS = ['expense', 'payment', 'stockPurchase', 'investorWithdrawal', 'discount', 'review', 'user', 'campaign', 'homeVisit'] as const;
 export type RefKind = (typeof REF_KINDS)[number];
 
 export const REF_START = 100000;

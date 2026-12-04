@@ -1,3 +1,5 @@
+import { ConsultantRoutes } from '../modules/Consultant/consultant.routes';
+import { HomeVisitRoutes } from '../modules/HomeVisit/homeVisit.routes';
 import express from 'express';
 import { AuthRoutes } from '../modules/Auth/auth.routes';
 import { CategoryRoutes } from '../modules/Category/category.routes';
@@ -144,6 +146,14 @@ const moduleRoutes = [
   {
     path: '/product-studio',
     route: ProductStudioRoutes,
+  },
+  {
+    path: '/consultant',
+    route: ConsultantRoutes,
+  },
+  {
+    path: '/home-visits',
+    route: HomeVisitRoutes,
   },
 ];
 moduleRoutes.forEach((route) => router.use(route.path, route.route));
