@@ -105,3 +105,8 @@ Admin app lives in `D:\Projects\khushbuwaala\khushbuwaala-admin`. Tracking docs:
 - Call `onOrderStatus(orderId, next, previous)` wherever an order status changes, `onOrderPlaced(orderId)` when a website order is placed. Account emails go through `sendTemplatedEmail` (`helpers/emailSender/emails.ts`).
 - Review link: `/review?order=<invoice>&t=<HMAC>` (`MESSAGE_LINK_SECRET`, else the access token secret). Order reviews store the reviewer's name in `title` (as the product page form does) and in `name`, `verified: true`. Public review reads drop `email` and `orderId`.
 - Short ids: `utils/shortRef.ts` `nextRef(kind)` on create (expense, payment, stockPurchase, investorWithdrawal, discount, review, user, campaign), from 100001, counters in `counters`. New collections need a `ref` in `scripts/backfill-refs.js` (dry run by default, `--apply`; also creates the indexes).
+
+## Expense categories (2026-12-04)
+- `modules/Expense/expense.constant.ts`: one list, short names; each has `kind` COST or NOT_COST. NOT_COST (STAFF_ADVANCE, OWNER_DRAWING, STOCK_PAYMENT) stays in the cash ledger but is left out of profit (`getFinancialSummary` returns it as `moneyOutNotCost`). Never rename a stored `value`, only its label.
+- `GET /api/expenses/quick-picks` feeds the admin Add Expense page (usual items, advance names, today/month totals, latest entries). `guessCategory(title)` only pre-fills picks.
+- All old expenses were sorted into categories on 2026-12-04 (backup and change log in `~/deploy-backups/expense*category-backfill*`; script `~/kw-scripts/expense-category-backfill.js`).
