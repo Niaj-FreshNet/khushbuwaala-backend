@@ -328,8 +328,15 @@ const expenses = async (raw: unknown, ctx: ToolCtx) => {
     prisma.expense.aggregate({ where: { ...where, isPaid: false }, _sum: { amount: true }, _count: { _all: true } }),
   ]);
   const label = new Map<string, string>(EXPENSE_CATEGORIES.map((c) => [c.value, c.label]));
+  const kind = new Map<string, string>(EXPENSE_CATEGORIES.map((c) => [c.value, c.kind]));
   const rows = byCategory
-    .map((r) => ({ category: r.category ? (label.get(r.category) ?? r.category) : 'Not categorised', amount: round(r._sum.amount ?? 0) ?? 0, entries: r._count._all }))
+    .map((r) => ({
+      category: r.category ? (label.get(r.category) ?? r.category) : 'Not categorised',
+      // NOT_COST: money out that is not a business cost (staff advance, owner took, supplier) and is left out of profit
+      ...(r.category && kind.get(r.category) === 'NOT_COST' ? { notACost: true } : {}),
+      amount: round(r._sum.amount ?? 0) ?? 0,
+      entries: r._count._all,
+    }))
     .sort((a, b) => b.amount - a.amount);
   return out({ from, to, total: rows.reduce((s, r) => s + r.amount, 0), byCategory: rows, unpaid: { amount: round(unpaid._sum.amount ?? 0), entries: unpaid._count._all } });
 };

@@ -5,7 +5,7 @@ import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
 import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
 import { nextRef } from '../../utils/shortRef';
-import { EXPENSE_CATEGORY_VALUES, UNCATEGORIZED } from './expense.constant';
+import { EXPENSE_CATEGORY_VALUES, NOT_COST_CATEGORIES, UNCATEGORIZED } from './expense.constant';
 
 const normalizeCategory = (value: unknown): string | null => {
   if (value === undefined || value === null || value === '') return null;
@@ -284,9 +284,13 @@ const getExpenseAnalytics = async (queryParams: Record<string, unknown>) => {
     }),
   ]);
 
+  const completed = byCategory.map((c) => ({ notCost: !!c.category && NOT_COST_CATEGORIES.includes(c.category), amount: c._sum.amount ?? 0 }));
   return {
     totalExpenses: count,
     totalAmount: sum._sum.amount ?? 0,
+    // Completed only: business costs vs money out that is not a cost (staff advance, owner took, supplier)
+    costAmount: completed.reduce((t, c) => t + (c.notCost ? 0 : c.amount), 0),
+    notCostAmount: completed.reduce((t, c) => t + (c.notCost ? c.amount : 0), 0),
     byStatus,
     // Completed expenses per category
     byCategory: byCategory.map((c) => ({
@@ -297,7 +301,117 @@ const getExpenseAnalytics = async (queryParams: Record<string, unknown>) => {
   };
 };
 
+// ---------------------------------------------------------------- quick add
+const dhakaYmd = (d: Date) => new Date(d.getTime() + 6 * 3600_000).toISOString().slice(0, 10);
+const titleKey = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+/** "Advance: Araf", "Borrowed by Araf", "borrow from shihab" -> the person's name */
+export const advanceName = (title: string): string | null => {
+  const m = title.trim().match(/^(?:advance\s*:|borrowed\s+by|borrow(?:ed)?\s+from|loan\s*:)\s*([^\-–(,:]+)/i);
+  if (!m) return null;
+  const name = m[1].trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 30) return null;
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+/**
+ * What the Add Expense page needs to make daily entry quick: the things this shop records most
+ * (last 180 days) with their usual category, method and last amount; the people who take
+ * advances; today's and this month's totals; the latest entries. ownerId: a salesman sees only
+ * their own entries.
+ */
+const getQuickPicks = async (ownerId?: string) => {
+  const now = new Date();
+  const today = dhakaYmd(now);
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const own = ownerId ? { expenseById: ownerId } : {};
+  const live = { ...own, status: { not: 'CANCELED' as const } };
+
+  const [history, monthRows, recent] = await Promise.all([
+    prisma.expense.findMany({
+      where: { ...live, expenseTime: { gte: new Date(now.getTime() - 180 * 86400_000) } },
+      orderBy: { expenseTime: 'desc' },
+      take: 600,
+      select: { title: true, category: true, method: true, amount: true, isPaid: true, expenseTime: true },
+    }),
+    prisma.expense.findMany({
+      where: { ...live, expenseTime: { gte: dhakaDayStart(monthStart), lte: dhakaDayEnd(today) } },
+      select: { amount: true, category: true, expenseTime: true },
+    }),
+    prisma.expense.findMany({
+      where: own,
+      orderBy: { id: 'desc' }, // newest entered first (ids grow with time; old rows may lack createdAt)
+      take: 6,
+      select: { id: true, ref: true, title: true, category: true, method: true, amount: true, isPaid: true, status: true, expenseTime: true },
+    }),
+  ]);
+
+  // Group by title; newest row decides the spelling, category, method and amount
+  type Pick = { title: string; category: string | null; method: string; lastAmount: number; isPaid: boolean; count: number; lastTime: Date };
+  const picks = new Map<string, Pick>();
+  const people = new Map<string, { name: string; count: number; lastTime: Date }>();
+  for (const e of history) {
+    const title = (e.title ?? '').trim();
+    const name = advanceName(title);
+    if (name || e.category === 'STAFF_ADVANCE') {
+      if (name) {
+        const k = name.toLowerCase();
+        const p = people.get(k);
+        if (p) p.count += 1;
+        else people.set(k, { name, count: 1, lastTime: e.expenseTime });
+      }
+      continue; // advances are picked by person, not as a repeat title
+    }
+    const k = titleKey(title);
+    if (!k) continue;
+    const p = picks.get(k);
+    if (p) {
+      p.count += 1;
+      if (!p.category && e.category) p.category = e.category;
+    } else {
+      picks.set(k, { title, category: e.category ?? null, method: e.method || 'cash', lastAmount: e.amount, isPaid: e.isPaid, count: 1, lastTime: e.expenseTime });
+    }
+  }
+  const ageDays = (d: Date) => (now.getTime() - d.getTime()) / 86400_000;
+  const topPicks = [...picks.values()]
+    .filter((p) => p.count >= 2 || ageDays(p.lastTime) <= 30)
+    .sort((a, b) => b.count - a.count || b.lastTime.getTime() - a.lastTime.getTime())
+    .slice(0, 12);
+
+  const notCost = (c: string | null) => !!c && NOT_COST_CATEGORIES.includes(c);
+  const sum = (rows: { amount: number; category: string | null }[], wantNotCost: boolean) =>
+    rows.reduce((t, r) => t + (notCost(r.category) === wantNotCost ? r.amount : 0), 0);
+  const todayRows = monthRows.filter((r) => dhakaYmd(r.expenseTime) === today);
+
+  let usdRate = 0;
+  let metaVatPercent = 0;
+  if (!ownerId) {
+    // the dollar rate the AI uses for Meta ads (saved by the Super Admin), as a starting value
+    const { AiActionServices } = await import('../Ai/ai.actions.service');
+    const s = (await AiActionServices.getSettings()).settings;
+    usdRate = s.usdBdtRate || 0;
+    metaVatPercent = s.metaVatPercent || 0;
+  }
+
+  return {
+    today,
+    totals: {
+      todayCost: sum(todayRows, false),
+      todayNotCost: sum(todayRows, true),
+      todayCount: todayRows.length,
+      monthCost: sum(monthRows, false),
+      monthNotCost: sum(monthRows, true),
+      monthCount: monthRows.length,
+    },
+    picks: topPicks.map((p) => ({ title: p.title, category: p.category, method: p.method, lastAmount: p.lastAmount, isPaid: p.isPaid, count: p.count })),
+    people: [...people.values()].sort((a, b) => b.count - a.count || b.lastTime.getTime() - a.lastTime.getTime()).slice(0, 10).map((p) => p.name),
+    recent,
+    usdRate,
+    metaVatPercent,
+  };
+};
+
 export const ExpenseServices = {
+  getQuickPicks,
   createExpense,
   getAllExpenses,
   getExpenseById,

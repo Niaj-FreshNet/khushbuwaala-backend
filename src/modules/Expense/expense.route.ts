@@ -39,6 +39,13 @@ router.get(
   ExpenseController.getExpenseCategories
 );
 
+// What the Add Expense page shows for quick entry (frequent items, people, totals, recent)
+router.get(
+  '/quick-picks',
+  auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'),
+  ExpenseController.getQuickPicks
+);
+
 // Full edit (amount, title, date, category, ...): admins only
 router.patch(
   '/update-expense/:id',

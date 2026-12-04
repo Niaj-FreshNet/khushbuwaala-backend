@@ -9,6 +9,7 @@ import {
 import { PRODUCT_ERROR_MESSAGES } from '../Product/product.constant';
 import { asAddress } from '../../types/records';
 import { nextRef } from '../../utils/shortRef';
+import { NOT_COST_CATEGORIES } from '../Expense/expense.constant';
 import type { Prisma, ProductVariant } from '@prisma/client';
 
 // ---------- helpers (add near the top, below imports) ----------
@@ -368,7 +369,7 @@ export const getFinancialSummary = async (query: { startDate?: string; endDate?:
         }),
         prisma.expense.findMany({
             where: { expenseTime: { gte: startUtc, lte: endUtc }, status: 'COMPLETED' },
-            select: { amount: true },
+            select: { amount: true, category: true },
         }),
         prisma.stockPurchase.findMany({
             where: { purchaseDate: { gte: startUtc, lte: endUtc } },
@@ -437,7 +438,12 @@ export const getFinancialSummary = async (query: { startDate?: string; endDate?:
 
     const totalFulfillmentCosts = returnedCourierLoss - returnChargesCollected + freeShippingCourierCost + codFees;
 
-    const totalOperatingExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+    // Staff advances, money the owner took and supplier payments left the cash box but are not a cost:
+    // they stay out of profit (shown apart as moneyOutNotCost).
+    const notCost = (e: { category: string | null }) => !!e.category && NOT_COST_CATEGORIES.includes(e.category);
+    const costExpenses = expenses.filter((e) => !notCost(e));
+    const totalOperatingExpenses = costExpenses.reduce((s, e) => s + e.amount, 0);
+    const moneyOutNotCost = expenses.reduce((s, e) => s + (notCost(e) ? e.amount : 0), 0);
     const netProfit = grossProfit - totalFulfillmentCosts - totalOperatingExpenses;
     const totalInventoryInvestment = stockPurchases.reduce((s, p) => s + p.totalCost, 0);
 
@@ -460,6 +466,7 @@ export const getFinancialSummary = async (query: { startDate?: string; endDate?:
             codFees,
             totalFulfillmentCosts,
             totalOperatingExpenses,
+            moneyOutNotCost,
             netProfit,
             netMarginPercentage: pct(netProfit),
             totalInventoryInvestment,
@@ -467,7 +474,8 @@ export const getFinancialSummary = async (query: { startDate?: string; endDate?:
         breakdown: {
             totalLiquidCost,
             totalPackagingCost,
-            expenseCount: expenses.length,
+            expenseCount: costExpenses.length,
+            notCostExpenseCount: expenses.length - costExpenses.length,
             orderCount: validOrders.length,     // valid (not canceled / returned)
             returnedCount: returnedOrders.filter((o) => o.status === 'RETURNED').length,
             courierReturnCount: returnedOrders.length, // RETURNED + charge-paid courier returns (CANCELED)

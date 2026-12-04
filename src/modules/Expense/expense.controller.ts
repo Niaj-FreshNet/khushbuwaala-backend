@@ -66,6 +66,11 @@ const getExpenseCategories = catchAsync(async (_req: Request, res: Response) => 
   sendResponse(res, { statusCode: 200, success: true, message: 'Expense categories', data: EXPENSE_CATEGORIES });
 });
 
+const getQuickPicks = catchAsync(async (req: Request, res: Response) => {
+  const result = await ExpenseServices.getQuickPicks(ownerFor(req));
+  sendResponse(res, { statusCode: 200, success: true, message: 'Quick picks', data: result });
+});
+
 const deleteExpense = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
   const result = await ExpenseServices.deleteExpense(id);
@@ -96,6 +101,7 @@ export const ExpenseController = {
   updateExpenseStatus,
   updateExpense,
   getExpenseCategories,
+  getQuickPicks,
   deleteExpense,
   getExpenseAnalytics,
 };
