@@ -1,4 +1,4 @@
-// Khushbuwaali consultant and home visits: settings, quiz matching, the guest limits, the checks on the
+// Khushbuwaala scent guide and home visits: settings, quiz matching, the guest limits, the checks on the
 // AI's answer, private-data masking, and the booking rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +68,7 @@ test('settings: defaults, limits kept in range, a bad preview key is dropped', (
   assert.equal(s.guestDailyMessages, 12);
   assert.equal(s.dailyUsd, 5);
   assert.equal(s.previewKey, '');
-  assert.equal(cleanSettings({ name: '' }).name, 'Khushbuwaali');
+  assert.equal(cleanSettings({ name: '' }).name, 'Khushbuwaala');
 });
 
 test('scent fields read both an approved profile and a review proposal, and drop unknown words', () => {

@@ -1,4 +1,4 @@
-// Khushbuwaali, the shop's scent consultant (2026-12-05): settings, the quick-tap quiz and its fixed
+// The Khushbuwaala scent guide, the shop's scent consultant (2026-12-05): settings, the quick-tap quiz and its fixed
 // matching rules, the catalogue the AI reads, and the checks on what the AI answers. No network, no
 // database (tested in tests/consultant.test.ts).
 //
@@ -33,7 +33,7 @@ export type ConsultantSettings = {
 
 export const DEFAULT_SETTINGS: ConsultantSettings = {
   live: false,
-  name: 'Khushbuwaali',
+  name: 'Khushbuwaala',
   previewKey: '',
   guestNudgeAfter: 3,
   guestDailyMessages: 12,

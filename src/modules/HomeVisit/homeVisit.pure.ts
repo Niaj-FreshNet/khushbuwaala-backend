@@ -1,4 +1,4 @@
-// Khushbuwaali at Home (2026-12-05): a customer inside Dhaka city books a visit, our person brings testers
+// Khushbuwaala at Home (2026-12-05): a customer inside Dhaka city books a visit, our person brings testers
 // and stock, the customer smells and buys on the spot. No advance payment: the shop calls to confirm, and
 // the visit fee (if any) is paid together with the purchase. Settings, booking checks, free slots and status
 // moves; no network, no database (tested in tests/homeVisit.test.ts).
@@ -21,7 +21,7 @@ export type HomeVisitSettings = {
   daysAhead: number;
   /** a slot must start at least this many hours from now */
   minNoticeHours: number;
-  /** visits one slot can take (one Khushbuwaali = 1) */
+  /** visits one slot can take (one fragrance expert = 1) */
   maxPerSlot: number;
   /** most products a customer can ask to try */
   maxTryItems: number;
@@ -43,7 +43,7 @@ export const DHAKA_AREAS = [
 
 export const DEFAULT_HOME_SETTINGS: HomeVisitSettings = {
   live: false,
-  name: 'Khushbuwaali at Home',
+  name: 'Khushbuwaala at Home',
   regularFee: 200,
   fee: 0,
   feeNote: 'Free during launch',
@@ -158,8 +158,8 @@ export const bookingProblems = (b: BookingInput, s: HomeVisitSettings, days: Ret
   const day = days.find((d) => d.date === b.date);
   const slot = day?.slots.find((x) => x.slot === b.slot);
   if (!slot || !slot.open) problems.push('That time is not free any more. Please pick another time.');
-  if (b.tryItems.length > s.maxTryItems) problems.push(`You can ask for up to ${s.maxTryItems} scents; our Khushbuwaali brings more to try anyway.`);
-  if (b.tryItems.length === 0 && !b.surprise) problems.push('Pick a few scents to try, or let our Khushbuwaali bring a selection.');
+  if (b.tryItems.length > s.maxTryItems) problems.push(`You can ask for up to ${s.maxTryItems} scents; our fragrance expert brings more to try anyway.`);
+  if (b.tryItems.length === 0 && !b.surprise) problems.push('Pick a few scents to try, or let our fragrance expert bring a selection.');
   return problems;
 };
 

@@ -6,7 +6,7 @@ import { rateLimit } from '../../middlewares/rateLimit';
 import { requireUser } from '../../utils/requestUser';
 import { HomeVisitServices } from './homeVisit.service';
 
-// Khushbuwaali at Home. Public: options and booking (guests welcome); before it is live they need the
+// Khushbuwaala at Home. Public: options and booking (guests welcome); before it is live they need the
 // consultant's preview key (header x-preview-key) or a signed-in admin.
 const router = Router();
 const ok = (res: Response, data: unknown, message = 'OK') => sendResponse(res, { statusCode: 200, success: true, message, data });

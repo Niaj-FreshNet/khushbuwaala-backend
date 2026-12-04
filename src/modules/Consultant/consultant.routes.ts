@@ -6,7 +6,7 @@ import { rateLimit } from '../../middlewares/rateLimit';
 import { requireUser } from '../../utils/requestUser';
 import { ConsultantServices } from './consultant.service';
 
-// Khushbuwaali, the shop's scent consultant. Public routes work for guests (auth OPTIONAL); before it is
+// The Khushbuwaala scent guide, the shop's scent consultant. Public routes work for guests (auth OPTIONAL); before it is
 // live they need the preview key (header x-preview-key) or a signed-in admin.
 const router = Router();
 const MIN = 60_000;

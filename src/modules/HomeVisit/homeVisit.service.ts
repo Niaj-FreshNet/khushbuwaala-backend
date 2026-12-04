@@ -1,4 +1,4 @@
-// Khushbuwaali at Home: options (areas, free slots, fee), booking, the customer's own bookings, and the
+// Khushbuwaala at Home: options (areas, free slots, fee), booking, the customer's own bookings, and the
 // admin's visit list, status moves and settings. Nothing is charged online; the shop calls to confirm.
 import httpStatus from 'http-status';
 import type { Request } from 'express';
@@ -145,7 +145,7 @@ const update = async (id: string, raw: unknown, user: AuthUser) => {
   }
   if (d.staffName !== undefined && d.staffName !== (v.staffName ?? '')) {
     data.staffName = d.staffName || null;
-    what.push(`Khushbuwaali: ${d.staffName || 'none'}`);
+    what.push(`Fragrance expert: ${d.staffName || 'none'}`);
   }
   if (d.date && d.date !== v.date) {
     data.date = d.date;
