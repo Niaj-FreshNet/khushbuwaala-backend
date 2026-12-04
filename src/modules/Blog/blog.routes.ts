@@ -5,47 +5,21 @@ import { upload } from '../../utils/sendImageToCloudinary';
 
 const router = Router();
 
-// ==========================================
-// 1. SPECIFIC / STATIC GET ROUTES (MUST BE FIRST)
-// ==========================================
-
-router.get(
-  '/get-all-blogs/admin',
-  auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'),
-  BlogController.getAllBlogsAdmin,
-);
-
+// ---- fixed GET routes first (before /get-blog/:slug)
+router.get('/get-all-blogs/admin', auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'), BlogController.getAllBlogsAdmin);
+router.get('/admin/:id', auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'), BlogController.getBlogAdmin);
 router.get('/get-all-blogs', BlogController.getAllBlogs);
+router.get('/slugs', BlogController.getSlugs);
+router.get('/for-product/:slug', BlogController.forProduct);
 
-// ==========================================
-// 2. MUTATION ROUTES
-// ==========================================
+// ---- changes (staff)
+router.post('/create-blog', auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'), upload.single('image'), BlogController.createBlog);
+router.patch('/update-blog/:id', auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'), upload.single('image'), BlogController.updateBlog);
+router.delete('/delete-blog/:id', auth('ADMIN', 'SUPER_ADMIN'), BlogController.deleteBlog);
+// the AI drafts a Bangla version for staff to read; nothing is saved by this route
+router.post('/admin/:id/bangla-draft', auth('ADMIN', 'SUPER_ADMIN'), BlogController.draftBangla);
 
-router.post(
-  '/create-blog',
-  auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'),
-  upload.single('image'),
-  BlogController.createBlog,
-);
-
-// ⚡ CHANGED FROM router.put TO router.patch TO MATCH FRONTEND RTK QUERY
-router.patch(
-  '/update-blog/:id',
-  auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'),
-  upload.single('image'),
-  BlogController.updateBlog,
-);
-
-router.delete(
-  '/delete-blog/:id',
-  auth('ADMIN', 'SUPER_ADMIN'),
-  BlogController.deleteBlog,
-);
-
-// ==========================================
-// 3. PARAMETERIZED ROUTES (MUST BE LAST)
-// ==========================================
-
+// ---- parameterised public route last (?preview=<token> shows an unpublished post)
 router.get('/get-blog/:slug', BlogController.getBlog);
 
 export const BlogRoutes = router;

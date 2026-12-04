@@ -121,6 +121,14 @@ const similar = async (slug: string, limit: number) => {
   return toItems(idx, similarDocs(idx.docs, target, limit));
 };
 
+/** Published products by address, in the order asked (unknown or hidden ones are left out). */
+const bySlugs = async (slugs: string[]) => {
+  if (!slugs.length) return [];
+  const idx = await getIndex();
+  const bySlug = new Map(idx.docs.map((d) => [d.slug, d]));
+  return toItems(idx, slugs.map((s) => bySlug.get(s)).filter((d): d is DiscoveryDoc => !!d));
+};
+
 /** Every published product address, for the sitemap. */
 const sitemap = async () => {
   const idx = await getIndex();
@@ -161,4 +169,4 @@ const dataCheck = async () => {
   };
 };
 
-export const DiscoveryServices = { discover, suggest, similar, sitemap, dataCheck, invalidate };
+export const DiscoveryServices = { discover, suggest, similar, bySlugs, sitemap, dataCheck, invalidate };

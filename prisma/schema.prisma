@@ -82,6 +82,16 @@ type ProductBangla {
   updatedBy       String? // name of the staff member who saved it
 }
 
+type BlogBangla {
+  title           String?
+  content         String? // HTML, same rules as the English body
+  metaTitle       String?
+  metaDescription String?
+  faqs            String? // JSON list of { question, answer }
+  updatedAt       DateTime?
+  updatedBy       String?
+}
+
 type PerfumeNotes {
   top    String[]
   middle String[]
@@ -538,6 +548,11 @@ model Blog {
   metaTitle       String?
   metaDescription String?
   slug            String   @unique
+
+  category     String? // BLOG_CATEGORIES id in blog.pure.ts (GUIDE, ATTAR, OCCASION, INSPIRED, CARE)
+  productSlugs String[] @default([]) // products shown as cards in the post (missing on old posts)
+  publishedAt  DateTime? // first time it went public (old posts: missing, createdAt is used)
+  bn           BlogBangla? // Bangla version, shown at /bn/blog/<slug> when it has a title and body
 
   user User @relation(fields: [userId], references: [id])
 
