@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { isFriday } from './ai.weekly.pure';
 import { ymdMinus } from './ai.pure';
 
-export const MAX_COMPETITORS = 15;
+export const MAX_COMPETITORS = 25;
 export const COMPETITOR_KINDS = ['RETAIL', 'WHOLESALE', 'BOTH'] as const;
 export const RADAR_MOVE_KINDS = ['AD_HOOK', 'BUNDLE', 'CONTENT', 'STOCK', 'PRICE', 'OTHER'] as const;
 export const RADAR_MOVE_STATUSES = ['OPEN', 'DONE', 'SKIPPED'] as const;
