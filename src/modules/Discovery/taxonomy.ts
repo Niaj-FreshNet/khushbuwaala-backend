@@ -18,7 +18,7 @@ export type TaxonomyEntry = {
 
 /** Scent families: the overall character. A product can belong to several. */
 export const FAMILIES: TaxonomyEntry[] = [
-  { id: 'fresh', label: 'Fresh', hint: 'Clean, airy, just-showered', aliases: ['fresh', 'ozonic', 'cool', 'clean', 'crisp'] },
+  { id: 'fresh', label: 'Fresh', hint: 'Clean, airy, just-showered', aliases: ['fresh', 'ozonic', 'cool', 'clean', 'crisp', 'metallic', 'citrus', 'aquatic', 'marine', 'green', 'aromatic', 'herbal', 'lavender', 'fresh spicy'] },
   { id: 'citrus', label: 'Citrus', hint: 'Lemon, orange, bergamot brightness', aliases: ['citrus', 'citruses', 'citrusy', 'lemon', 'sour'] },
   { id: 'aquatic', label: 'Aquatic', hint: 'Sea breeze and water', aliases: ['aquatic', 'marine', 'salty', 'sea'] },
   { id: 'green', label: 'Green', hint: 'Cut grass, leaves, herbs', aliases: ['green', 'grassy', 'leafy', 'leaves', 'mossy'] },
@@ -26,13 +26,13 @@ export const FAMILIES: TaxonomyEntry[] = [
   { id: 'floral', label: 'Floral', hint: 'Rose, jasmine, white flowers', aliases: ['floral', 'florals', 'flowers', 'white floral', 'yellow floral', 'rose', 'jasmine', 'tuberose'] },
   { id: 'fruity', label: 'Fruity', hint: 'Apple, berries, tropical fruit', aliases: ['fruity', 'fruits', 'tropical', 'melon'] },
   { id: 'sweet', label: 'Sweet', hint: 'Sugary, honeyed, comforting', aliases: ['sweet', 'honey', 'caramel', 'vanilla'] },
-  { id: 'gourmand', label: 'Gourmand', hint: 'Dessert-like: vanilla, chocolate, caramel', aliases: ['gourmand', 'chocolate', 'cocoa', 'cacao', 'caramel', 'almond', 'nutty', 'lactonic', 'creamy', 'coffee', 'coffe'] },
+  { id: 'gourmand', label: 'Gourmand', hint: 'Dessert-like: vanilla, chocolate, caramel', aliases: ['gourmand', 'chocolate', 'cocoa', 'cacao', 'caramel', 'coconut', 'almond', 'nutty', 'lactonic', 'creamy', 'coffee', 'coffe'] },
   { id: 'powdery', label: 'Powdery', hint: 'Soft, talc-like, gentle', aliases: ['powdery', 'iris'] },
   { id: 'musky', label: 'Musky', hint: 'Soft, warm, skin-like', aliases: ['musky', 'musk'] },
   { id: 'amber', label: 'Amber', hint: 'Warm, golden, slightly sweet', aliases: ['amber', 'ambery'] },
   { id: 'oriental', label: 'Oriental', hint: 'Rich Arabian style: resins, incense, spice', aliases: ['oriental', 'balsamic', 'resinous', 'resins', 'incense'] },
   { id: 'spicy', label: 'Spicy', hint: 'Saffron, cardamom, pepper warmth', aliases: ['spicy', 'spices', 'spice', 'fresh spicy', 'warm spicy', 'soft spicy', 'cinnamon'] },
-  { id: 'woody', label: 'Woody', hint: 'Sandalwood, cedar, oud depth', aliases: ['woody', 'woods', 'wood', 'sandalwood', 'oud', 'agarwood'] },
+  { id: 'woody', label: 'Woody', hint: 'Sandalwood, cedar, oud depth', aliases: ['woody', 'woods', 'wood', 'sandalwood', 'oud', 'agarwood', 'vetiver', 'patchouli', 'cedar', 'cedarwood'] },
   { id: 'earthy', label: 'Earthy', hint: 'Soil after rain, patchouli, vetiver', aliases: ['earthy', 'patchouli', 'vetiver'] },
   { id: 'smoky', label: 'Smoky', hint: 'Bakhoor smoke, tobacco, incense', aliases: ['smoky', 'tobacco', 'incense'] },
   { id: 'leather', label: 'Leather', hint: 'Bold, dark, a little animalic', aliases: ['leather', 'leathery', 'suede', 'animalic'] },

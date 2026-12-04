@@ -195,6 +195,8 @@ model Product {
   projection   String?
   sillage      String?
   bestFor      String[]
+  // Verified scent record written when the Super Admin approves a scent review (scentReview.pure.ts)
+  scentProfile Json?
 
   categoryId String   @db.ObjectId
   category   Category @relation(fields: [categoryId], references: [id])
@@ -1297,4 +1299,24 @@ model MessageOptOut {
   createdAt DateTime @default(now())
 
   @@map("message_opt_outs")
+}
+
+// Scent review: researched scent facts per product, checked and approved one by one by the Super Admin.
+model ScentReview {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  productId  String    @unique @db.ObjectId
+  status     String    @default("PENDING") // PENDING | NEEDS_WORK | APPROVED | REJECTED
+  confidence String    @default("LOW") // HIGH | MEDIUM | LOW (research's own judgement)
+  batch      String? // which research run imported it
+  proposal   Json // what research proposes (same shape as a decision) + sources, flags, questions
+  draft      Json? // the owner's edits not yet approved
+  ownerNote  String?
+  before     Json? // the product's scent fields just before approval (for undo)
+  approvedBy String?
+  approvedAt DateTime?
+  history    Json      @default("[]") // [{at, by, what}]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("scent_reviews")
 }
