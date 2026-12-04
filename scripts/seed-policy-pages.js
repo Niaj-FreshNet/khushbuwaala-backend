@@ -1,6 +1,6 @@
 // One-time (safe to repeat): put the policy pages' current text (shipping, exchange, refund, privacy,
 // terms) into the database, so the Super Admin can edit them in admin → Website → Policy pages.
-// The text comes from the built backend (dist/modules/Storefront/policyPages.defaults.js), the same
+// The text comes from the built backend (dist/src/modules/Storefront/policyPages.defaults.js), the same
 // words the shop showed before. A page that already has a saved document is never touched.
 //   node scripts/seed-policy-pages.js            dry run: says what it would add, writes nothing
 //   node scripts/seed-policy-pages.js --apply    adds the missing pages
@@ -11,8 +11,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { PrismaClient } = require('@prisma/client');
-const { POLICY_DEFAULTS, POLICY_SLUGS } = require('../dist/modules/Storefront/policyPages.defaults');
-const { cleanPolicyContent } = require('../dist/modules/Storefront/policyPages.pure');
+const { POLICY_DEFAULTS, POLICY_SLUGS } = require('../dist/src/modules/Storefront/policyPages.defaults');
+const { cleanPolicyContent } = require('../dist/src/modules/Storefront/policyPages.pure');
 
 const prisma = new PrismaClient();
 const APPLY = process.argv.includes('--apply');
