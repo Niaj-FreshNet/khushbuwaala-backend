@@ -45,7 +45,7 @@ app.use((req: Request, res: Response, next: NextFunction): void => {
   );
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-auth-token'
+    'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-auth-token, x-preview-key'
   );
   res.setHeader('Access-Control-Max-Age', '86400'); // Cache preflight for 24h
 
