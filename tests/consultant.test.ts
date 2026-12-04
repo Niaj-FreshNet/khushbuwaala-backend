@@ -195,6 +195,18 @@ test('a booking needs a real mobile, a listed area and a free slot', () => {
   assert.equal(bookingProblems({ ...good, tryItems: [], surprise: false }, s, days).length, 1);
 });
 
+test('Bangla pages get Bangla names and Bangla booking problems; any Dhaka place can be booked', () => {
+  const s = cleanHomeSettings({ slots: ['17:00-19:00'], daysAhead: 1, minNoticeHours: 0 });
+  assert.equal(s.nameBn, 'খুশবুওয়ালা অ্যাট হোম');
+  assert.equal(cleanSettings({}).nameBn, 'খুশবুওয়ালা');
+  assert.ok(s.areas.includes('Other area in Dhaka city') && s.areas.includes('Mirpur DOHS'));
+  const days = openSlots(s, new Date('2026-12-05T08:00:00Z'), new Map());
+  const b = bookingInput.parse({ name: 'রহিম', phone: '০১৭১২৩৪৫৬৭৮', area: 'Other area in Dhaka city', address: 'বাসা ১০, রোড ৫', date: '2026-12-05', slot: '17:00-19:00', lang: 'bn' });
+  assert.deepEqual(bookingProblems(b, s, days), [], 'Bangla digits are a valid number');
+  const [p] = bookingProblems({ ...b, slot: '11:00-13:00' }, s, days);
+  assert.match(p, /সময়/);
+});
+
 test('visit status moves', () => {
   assert.equal(canMove('REQUESTED', 'CONFIRMED'), true);
   assert.equal(canMove('REQUESTED', 'DONE'), false);

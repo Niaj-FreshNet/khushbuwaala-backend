@@ -17,6 +17,8 @@ export type ConsultantSettings = {
   live: boolean;
   /** the consultant's name (changeable) */
   name: string;
+  /** the same name in Bangla script, shown on Bangla pages */
+  nameBn: string;
   /** staff open the pages with ?preview=<key> before they are live */
   previewKey: string;
   /** guests: after this many answers the consultant invites them (once) to make an account */
@@ -34,6 +36,7 @@ export type ConsultantSettings = {
 export const DEFAULT_SETTINGS: ConsultantSettings = {
   live: false,
   name: 'Khushbuwaala',
+  nameBn: 'খুশবুওয়ালা',
   previewKey: '',
   guestNudgeAfter: 3,
   guestDailyMessages: 12,
@@ -52,6 +55,7 @@ export const cleanSettings = (raw: unknown): ConsultantSettings => {
   return {
     live: r.live === true,
     name: name || DEFAULT_SETTINGS.name,
+    nameBn: str(r.nameBn, 40, '') || DEFAULT_SETTINGS.nameBn,
     previewKey: typeof r.previewKey === 'string' && /^[a-z0-9]{12,40}$/.test(r.previewKey) ? r.previewKey : '',
     guestNudgeAfter: int(r.guestNudgeAfter, 1, 20, DEFAULT_SETTINGS.guestNudgeAfter),
     guestDailyMessages: int(r.guestDailyMessages, 1, 100, DEFAULT_SETTINGS.guestDailyMessages),
@@ -65,6 +69,7 @@ export const settingsPatch = z
   .object({
     live: z.boolean(),
     name: z.string().trim().min(2).max(40),
+    nameBn: z.string().trim().min(2).max(40),
     guestNudgeAfter: z.number().int().min(1).max(20),
     guestDailyMessages: z.number().int().min(1).max(100),
     userDailyMessages: z.number().int().min(1).max(300),
@@ -185,6 +190,8 @@ export const quizInput = z
 export type QuizAnswers = z.infer<typeof quizInput>;
 
 export type Reason = { en: string; bn: string };
+/** "in summer" etc. in Bangla, for the reason lines */
+const SEASON_BN_IN: Partial<Record<SeasonKey, string>> = { summer: 'গরমে', monsoon: 'বর্ষায়', winter: 'শীতে' };
 export type Scored = { item: CatalogItem; score: number; reasons: Reason[] };
 
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -238,7 +245,7 @@ export const scoreItem = (p: CatalogItem, a: QuizAnswers): Scored => {
   const occ = a.occasions.filter((o) => p.occasions.includes(o));
   if (occ.length) {
     score += occ.length * 8;
-    reasons.push({ en: `Good for ${occ.map((o) => OCCASIONS[o].en.toLowerCase()).join(', ')}`, bn: `${occ.map((o) => OCCASIONS[o].bn).join(', ')}-এর জন্য ভালো` });
+    reasons.push({ en: `Good for ${occ.map((o) => OCCASIONS[o].en.toLowerCase()).join(', ')}`, bn: `মানাবে: ${occ.map((o) => OCCASIONS[o].bn).join(', ')}` });
   } else if (a.occasions.length) {
     score -= 6;
   }
@@ -255,7 +262,7 @@ export const scoreItem = (p: CatalogItem, a: QuizAnswers): Scored => {
     if (p.seasons.includes(a.season) || p.seasons.includes('all')) {
       // made for that season beats "any season"
       score += p.seasons.includes(a.season) && a.season !== 'all' ? 8 : 4;
-      if (a.season !== 'all') reasons.push({ en: `Suits ${a.season === 'monsoon' ? 'the rainy season' : a.season}`, bn: `${SEASONS[a.season]}-এ মানায়` });
+      if (a.season !== 'all') reasons.push({ en: `Suits ${a.season === 'monsoon' ? 'the rainy season' : a.season}`, bn: `${SEASON_BN_IN[a.season] ?? SEASONS[a.season]} বেশি মানায়` });
     } else score -= 5;
   }
   if (a.gender !== 'ANY' && p.gender === a.gender) score += 3;

@@ -9,12 +9,15 @@ export type HomeVisitSettings = {
   /** open to everyone; off = only with the consultant's preview key */
   live: boolean;
   name: string;
+  /** the same in Bangla script, for Bangla pages */
+  nameBn: string;
   /** the normal price of a visit */
   regularFee: number;
   /** what a visit costs now (0 = free, e.g. during launch) */
   fee: number;
   /** shown next to the fee, e.g. "Free during launch" */
   feeNote: string;
+  feeNoteBn: string;
   /** time windows, "HH:MM-HH:MM" (Dhaka time) */
   slots: string[];
   /** how many days ahead a visit can be booked */
@@ -31,22 +34,31 @@ export type HomeVisitSettings = {
   areas: string[];
 };
 
+/** Last in the list: a place inside the city that is not named above (the address says where). */
+export const OTHER_AREA = 'Other area in Dhaka city';
+
 export const DHAKA_AREAS = [
-  'Adabor', 'Aftabnagar', 'Agargaon', 'Azimpur', 'Badda', 'Banani', 'Banasree', 'Bangshal', 'Baridhara', 'Bashundhara R/A',
-  'Cantonment', 'Chawkbazar', 'Demra', 'Dhanmondi', 'Elephant Road', 'Eskaton', 'Farmgate', 'Gabtoli', 'Gendaria', 'Green Road',
-  'Gulshan', 'Hatirjheel', 'Hazaribagh', 'Jatrabari', 'Kafrul', 'Kalabagan', 'Kallyanpur', 'Kamrangirchar', 'Karwan Bazar', 'Kazipara',
-  'Khilgaon', 'Khilkhet', 'Kotwali', 'Lalbagh', 'Lalmatia', 'Malibagh', 'Mirpur', 'Moghbazar', 'Mohakhali', 'Mohammadpur',
-  'Motijheel', 'Mugda', 'New Market', 'Niketan', 'Nikunja', 'Paltan', 'Panthapath', 'Pallabi', 'Rampura', 'Ramna',
-  'Sabujbagh', 'Segunbagicha', 'Shahbagh', 'Shantinagar', 'Sher-e-Bangla Nagar', 'Shewrapara', 'Shyamoli', 'Sutrapur', 'Tejgaon', 'Uttara',
-  'Wari',
+  'Adabor', 'Aftabnagar', 'Agargaon', 'Airport', 'Arambagh', 'Azimpur', 'Badda', 'Bakshibazar', 'Banani', 'Banani DOHS',
+  'Banasree', 'Bangshal', 'Baridhara', 'Baridhara DOHS', 'Basabo', 'Bashundhara R/A', 'Beribadh', 'Bhatara', 'Cantonment', 'Chawkbazar',
+  'Dakshinkhan', 'Demra', 'Dhanmondi', 'Dholaipar', 'Elephant Road', 'Eskaton', 'Farmgate', 'Gabtoli', 'Gendaria', 'Goran',
+  'Green Road', 'Gulshan', 'Hatirjheel', 'Hatirpool', 'Hazaribagh', 'Jatrabari', 'Jigatola', 'Kafrul', 'Kakrail', 'Kalabagan',
+  'Kallyanpur', 'Kamalapur', 'Kamrangirchar', 'Karwan Bazar', 'Kathalbagan', 'Kawla', 'Kazipara', 'Khilgaon', 'Khilkhet', 'Kotwali',
+  'Kuril', 'Lalbagh', 'Lalmatia', 'Malibagh', 'Matuail', 'Merul Badda', 'Mirpur', 'Mirpur DOHS', 'Moghbazar', 'Mohakhali',
+  'Mohakhali DOHS', 'Mohammadpur', 'Motijheel', 'Mugda', 'Nadda', 'New Market', 'Niketan', 'Nikunja', 'Notun Bazar', 'Old Dhaka',
+  'Pallabi', 'Paltan', 'Panthapath', 'Ramna', 'Rampura', 'Rayer Bazar', 'Sabujbagh', 'Sayedabad', 'Science Lab', 'Segunbagicha',
+  'Shahbagh', 'Shahjadpur', 'Shahjahanpur', 'Shantinagar', 'Sher-e-Bangla Nagar', 'Shewrapara', 'Shyamoli', 'Shyampur', 'Sutrapur', 'Tejgaon',
+  'Turag', 'Uttara', 'Uttarkhan', 'Vatara', 'Wari',
+  OTHER_AREA,
 ];
 
 export const DEFAULT_HOME_SETTINGS: HomeVisitSettings = {
   live: false,
   name: 'Khushbuwaala at Home',
+  nameBn: 'খুশবুওয়ালা অ্যাট হোম',
   regularFee: 200,
   fee: 0,
   feeNote: 'Free during launch',
+  feeNoteBn: 'লঞ্চ অফারে ফ্রি',
   slots: ['11:00-13:00', '13:00-15:00', '15:00-17:00', '17:00-19:00', '19:00-21:00'],
   daysAhead: 7,
   minNoticeHours: 3,
@@ -67,9 +79,11 @@ export const cleanHomeSettings = (raw: unknown): HomeVisitSettings => {
   return {
     live: r.live === true,
     name: typeof r.name === 'string' && r.name.trim().length >= 2 ? r.name.trim().slice(0, 60) : d.name,
+    nameBn: typeof r.nameBn === 'string' && r.nameBn.trim().length >= 2 ? r.nameBn.trim().slice(0, 60) : d.nameBn,
     regularFee: int(r.regularFee, 0, 5000, d.regularFee),
     fee: int(r.fee, 0, 5000, d.fee),
     feeNote: typeof r.feeNote === 'string' ? r.feeNote.trim().slice(0, 80) : d.feeNote,
+    feeNoteBn: typeof r.feeNoteBn === 'string' ? r.feeNoteBn.trim().slice(0, 80) : d.feeNoteBn,
     slots: slots.length ? [...new Set(slots)].sort() : d.slots,
     daysAhead: int(r.daysAhead, 1, 30, d.daysAhead),
     minNoticeHours: int(r.minNoticeHours, 0, 72, d.minNoticeHours),
@@ -84,9 +98,11 @@ export const homeSettingsPatch = z
   .object({
     live: z.boolean(),
     name: z.string().trim().min(2).max(60),
+    nameBn: z.string().trim().min(2).max(60),
     regularFee: z.number().int().min(0).max(5000),
     fee: z.number().int().min(0).max(5000),
     feeNote: z.string().trim().max(80),
+    feeNoteBn: z.string().trim().max(80),
     slots: z.array(z.string().regex(SLOT, 'a time window like 15:00-17:00')).min(1).max(12),
     daysAhead: z.number().int().min(1).max(30),
     minNoticeHours: z.number().int().min(0).max(72),
@@ -152,14 +168,16 @@ export type BookingInput = z.infer<typeof bookingInput>;
 
 /** Problems with a booking against the settings and the free slots, in plain words (empty = fine). */
 export const bookingProblems = (b: BookingInput, s: HomeVisitSettings, days: ReturnType<typeof openSlots>) => {
+  const bn = b.lang === 'bn';
   const problems: string[] = [];
-  if (!toLocalBdMobile(b.phone)) problems.push('Please write a valid 11-digit mobile number (01XXXXXXXXX).');
-  if (!s.areas.includes(b.area)) problems.push('We do not visit that area yet. Pick an area from the list.');
+  if (!toLocalBdMobile(b.phone)) problems.push(bn ? 'সঠিক ১১ সংখ্যার মোবাইল নম্বর লিখুন (01XXXXXXXXX)।' : 'Please write a valid 11-digit mobile number (01XXXXXXXXX).');
+  if (!s.areas.includes(b.area)) problems.push(bn ? 'এই এলাকায় এখনো যাই না। তালিকা থেকে এলাকা বেছে নিন।' : 'We do not visit that area yet. Pick an area from the list.');
   const day = days.find((d) => d.date === b.date);
   const slot = day?.slots.find((x) => x.slot === b.slot);
-  if (!slot || !slot.open) problems.push('That time is not free any more. Please pick another time.');
-  if (b.tryItems.length > s.maxTryItems) problems.push(`You can ask for up to ${s.maxTryItems} scents; our fragrance expert brings more to try anyway.`);
-  if (b.tryItems.length === 0 && !b.surprise) problems.push('Pick a few scents to try, or let our fragrance expert bring a selection.');
+  if (!slot || !slot.open) problems.push(bn ? 'এই সময়টা আর খালি নেই। অন্য একটা সময় বেছে নিন।' : 'That time is not free any more. Please pick another time.');
+  if (b.tryItems.length > s.maxTryItems)
+    problems.push(bn ? `সর্বোচ্চ ${s.maxTryItems}টা সুগন্ধি বাছতে পারবেন; আমাদের সুগন্ধি বিশেষজ্ঞ এমনিতেই আরও কিছু নিয়ে আসবেন।` : `You can ask for up to ${s.maxTryItems} scents; our fragrance expert brings more to try anyway.`);
+  if (b.tryItems.length === 0 && !b.surprise) problems.push(bn ? 'কয়েকটা সুগন্ধি বাছুন, অথবা আমাদের সুগন্ধি বিশেষজ্ঞকে বাছাই করে আনতে দিন।' : 'Pick a few scents to try, or let our fragrance expert bring a selection.');
   return problems;
 };
 

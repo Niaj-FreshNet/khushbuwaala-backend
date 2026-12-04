@@ -29,16 +29,18 @@ const takenSlots = async (from: string) => {
 
 const options = async (req: Request) => {
   const a = await access(req);
-  if (!a.open) return { open: false, name: a.settings.name };
+  if (!a.open) return { open: false, name: a.settings.name, nameBn: a.settings.nameBn };
   const now = new Date();
   const s = a.settings;
   return {
     open: true,
     preview: a.preview && !s.live,
     name: s.name,
+    nameBn: s.nameBn,
     fee: s.fee,
     regularFee: s.regularFee,
     feeNote: s.feeNote,
+    feeNoteBn: s.feeNoteBn,
     maxTryItems: s.maxTryItems,
     areas: s.areas,
     days: openSlots(s, now, await takenSlots(dhakaDate(now))),
@@ -47,9 +49,10 @@ const options = async (req: Request) => {
 
 const book = async (req: Request) => {
   const a = await access(req);
-  if (!a.open) throw new AppError(httpStatus.NOT_FOUND, 'Home visits are not open yet.');
+  const bn = (req.body as { lang?: unknown } | undefined)?.lang === 'bn';
+  if (!a.open) throw new AppError(httpStatus.NOT_FOUND, bn ? 'হোম ভিজিট এখনো চালু হয়নি।' : 'Home visits are not open yet.');
   const input = bookingInput.safeParse(req.body);
-  if (!input.success) throw new AppError(httpStatus.BAD_REQUEST, input.error.issues.map((i) => i.message).join(' '));
+  if (!input.success) throw new AppError(httpStatus.BAD_REQUEST, bn ? 'ফর্মের সব ঘর ঠিকমতো পূরণ করুন।' : input.error.issues.map((i) => i.message).join(' '));
   const b = input.data;
   const s = a.settings;
   const now = new Date();
@@ -58,7 +61,7 @@ const book = async (req: Request) => {
   const phone = toLocalBdMobile(b.phone) as string;
 
   const open = await prisma.homeVisit.count({ where: { phone, status: { in: [...ACTIVE] } } });
-  if (open >= 2) throw new AppError(httpStatus.CONFLICT, 'You already have visits booked. We will call you about them; for changes message us on WhatsApp.');
+  if (open >= 2) throw new AppError(httpStatus.CONFLICT, bn ? 'আপনার আগের ভিজিটের অনুরোধ আমাদের কাছে আছে। আমরা কল করব; কিছু বদলাতে চাইলে হোয়াটসঅ্যাপে লিখুন।' : 'You already have visits booked. We will call you about them; for changes message us on WhatsApp.');
 
   const products = b.tryItems.length
     ? await prisma.product.findMany({ where: { slug: { in: b.tryItems }, published: true }, select: { id: true, slug: true, name: true } })
