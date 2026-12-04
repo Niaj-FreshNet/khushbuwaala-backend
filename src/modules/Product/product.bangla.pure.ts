@@ -164,7 +164,7 @@ export const draftPrompt = (f: BanglaFacts, note?: string): string => {
     lines.push('</current>');
   }
   if (note?.trim()) lines.push('', `Staff note for this draft: ${note.trim()}`);
-  lines.push('', 'Write the Bangla version and return it with the tool.');
+  lines.push('', 'Write the Bangla version and return it by calling the save_bangla_copy tool once. Do not answer in plain text.');
   return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
 };
 

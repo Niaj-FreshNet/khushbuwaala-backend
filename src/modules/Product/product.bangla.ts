@@ -85,7 +85,9 @@ const draft = async (id: string, raw: unknown, user: { id: string; name?: string
       max_tokens: BANGLA_LIMITS.draftMaxTokens,
       system: [{ type: 'text', text: BANGLA_RULES, cache_control: { type: 'ephemeral' } }],
       tools: [BANGLA_TOOL],
-      tool_choice: { type: 'tool', name: BANGLA_TOOL.name },
+      // Opus 5.5 refuses a forced tool (type 'tool' / 'any'): 'auto' plus the prompt
+      // asking for the tool; no tool call gives the 'no usable draft' error below
+      tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: prompt }],
     });
   } catch (e) {
