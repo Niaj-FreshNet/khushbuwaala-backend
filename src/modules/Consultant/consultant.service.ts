@@ -336,7 +336,7 @@ const chat = async (req: Request) => {
     existing?.picks.length ? `Already shown to them: ${existing.picks.slice(-6).join(', ')}.` : '',
     product ? `They opened the chat from the product page of slug=${product.slug} (${product.name}).` : '',
     g.nudge
-      ? 'After answering, add one short friendly sentence inviting them to create a free Khushbuwaala account (button below the chat) so you can remember their scent profile and they get refill reminders and their order history. Say it once, naturally, not pushy.'
+      ? 'After answering, add one short friendly sentence inviting them to create a free Khushbuwaala account (button below the chat) so this chat and their picks are saved, and they can track their orders and keep a wishlist. Promise nothing else. Say it once, in one sentence, naturally, not pushy.'
       : '',
   ]
     .filter(Boolean)
