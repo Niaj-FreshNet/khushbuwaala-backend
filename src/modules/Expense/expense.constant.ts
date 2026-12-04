@@ -44,3 +44,25 @@ export const NOT_COST_CATEGORIES: string[] = EXPENSE_CATEGORIES.filter((c) => c.
 export const costCategoryFilter = {
   OR: [{ category: null }, { category: { isSet: false } }, { category: { notIn: NOT_COST_CATEGORIES } }],
 };
+
+/**
+ * Best guess of the category from an expense title, for old entries saved without one (used to
+ * pre-fill the Add Expense quick picks; never written to stored expenses by itself).
+ */
+const GUESS_RULES: [RegExp, string][] = [
+  [/\b(advance|borrow(?:ed)?|loan)\b/i, 'STAFF_ADVANCE'],
+  [/\b(meta|facebook|fb|boost|ads?)\b/i, 'MARKETING'],
+  [/\b(courier\s*box|box|bottle|packag|label|bubble|poly|sticker)/i, 'PACKAGING'],
+  [/\b(tea|cha\b|nasta|nashta|iftar|snack|lunch|khabar|biscuit|coffee)/i, 'STAFF_MEALS'],
+  [/\b(rickshaw|riksha|vara|bhara|cng|uber|pathao ride|bus|transport)/i, 'TRANSPORT'],
+  [/\b(sundarban|courier|parcel|steadfast|redx|pathao)/i, 'DELIVERY'],
+  [/\b(chatgpt|gpt|gemini|claude|domain|hosting|server|software|app)\b/i, 'SOFTWARE'],
+  [/\b(recharge|internet|wifi|wi-fi|electric|bill|mobile)\b/i, 'UTILITIES'],
+  [/\b(glue|favicol|fevicol|zip\s*tie|tape|pen|paper|clean)/i, 'OFFICE'],
+  [/\b(rent|caretaker|service charge)\b/i, 'RENT'],
+  [/\b(salary|wage|bonus)\b/i, 'SALARIES'],
+];
+export const guessCategory = (title: string): string | null => {
+  for (const [re, value] of GUESS_RULES) if (re.test(title)) return value;
+  return null;
+};

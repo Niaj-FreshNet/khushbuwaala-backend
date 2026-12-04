@@ -5,7 +5,7 @@ import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
 import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
 import { nextRef } from '../../utils/shortRef';
-import { EXPENSE_CATEGORY_VALUES, NOT_COST_CATEGORIES, UNCATEGORIZED } from './expense.constant';
+import { EXPENSE_CATEGORY_VALUES, NOT_COST_CATEGORIES, UNCATEGORIZED, guessCategory } from './expense.constant';
 
 const normalizeCategory = (value: unknown): string | null => {
   if (value === undefined || value === null || value === '') return null;
@@ -402,7 +402,7 @@ const getQuickPicks = async (ownerId?: string) => {
       monthNotCost: sum(monthRows, true),
       monthCount: monthRows.length,
     },
-    picks: topPicks.map((p) => ({ title: p.title, category: p.category, method: p.method, lastAmount: p.lastAmount, isPaid: p.isPaid, count: p.count })),
+    picks: topPicks.map((p) => ({ title: p.title, category: p.category ?? guessCategory(p.title), method: p.method, lastAmount: p.lastAmount, isPaid: p.isPaid, count: p.count })),
     people: [...people.values()].sort((a, b) => b.count - a.count || b.lastTime.getTime() - a.lastTime.getTime()).slice(0, 10).map((p) => p.name),
     recent,
     usdRate,
