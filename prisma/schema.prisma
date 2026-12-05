@@ -115,6 +115,11 @@ model User {
   resetTokenExpiry        DateTime?
   verificationToken       String?
   verificationTokenExpiry DateTime?
+  // "Continue with Google / Facebook" (modules/Auth/socialAuth.*). Optional and not @unique on
+  // purpose: most accounts have neither, and a plain unique index treats every missing value as
+  // the same null. Uniqueness is kept by the sign-in code (it looks the id up first).
+  googleId                String?
+  facebookId              String?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 

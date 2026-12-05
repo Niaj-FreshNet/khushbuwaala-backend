@@ -220,28 +220,6 @@ const approveOrUpdateUserRole = catchAsync(async (req, res) => {
   });
 });
 
-const socialLogin = catchAsync(async (req, res) => {
-  const result = await AuthServices.socialLogin(req.body);
-
-  // set refresh token in httpOnly cookie
-  res.cookie('refreshToken', result.refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  sendResponse(res, {
-    statusCode: 200,
-    success: true,
-    message: 'Login Successful',
-    data: {
-      user: result.user,
-      accessToken: result.accessToken,
-    },
-  });
-});
-
 const getMe = catchAsync(async (req, res) => {
 
   const user = await AuthServices.getMe(req.user?.id);
@@ -287,7 +265,6 @@ export const AuthController = {
   makeAdmin,
   makeSalesman,
   approveOrUpdateUserRole,
-  socialLogin,
   getMe,
   logout
 };

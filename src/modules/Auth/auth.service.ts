@@ -64,6 +64,13 @@ const register = async (payload: IUser & { role?: Role }) => {
     if (existingUser.password && existingUser.isVerified) {
       throw new AppError(400, "User already exists with this email. Please log in.");
     }
+    // An account opened with Google or Facebook: someone typing this email must not take it over.
+    if (existingUser.isVerified && (existingUser.googleId || existingUser.facebookId)) {
+      throw new AppError(
+        400,
+        `This email already has an account. Use "Continue with ${existingUser.googleId ? "Google" : "Facebook"}", or "Forgot password" to set a password.`,
+      );
+    }
 
     result = await prisma.user.update({
       where: { email },
@@ -571,32 +578,6 @@ const approveOrUpdateUserRole = async (
   return result;
 };
 
-const socialLogin = async (payload: { email: string; name: string }) => {
-  let user = await prisma.user.findUnique({ where: { email: payload.email } });
-
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        ref: await nextRef('user'),
-        name: payload.name,
-        email: payload.email,
-        isVerified: true,
-      },
-    });
-  }
-
-  const JwtPayload = {
-    email: user.email,
-    userId: user.id,
-    role: user.role,
-  };
-
-  const accessToken = createToken(JwtPayload, config.access_token_secret!, config.access_token_expires!);
-  const refreshToken = createToken(JwtPayload, config.refresh_token_secret!, config.refresh_token_expires!);
-
-  return { user, accessToken, refreshToken };
-};
-
 const getMe = async (userId: string | undefined) => {
   if (!userId) {
     throw new AppError(400, 'User ID is required');
@@ -633,6 +614,5 @@ export const AuthServices = {
   makeAdmin,
   makeSalesman,
   approveOrUpdateUserRole,
-  socialLogin,
   getMe
 };

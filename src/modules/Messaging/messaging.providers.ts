@@ -40,6 +40,8 @@ export async function sendEmailMessage(m: {
   replyTo?: string;
   unsubscribeUrl?: string;
 }): Promise<SendResult> {
+  // Accounts made with Facebook without an email get a "@….invalid" stand-in address: never mail it.
+  if (/\.invalid$/i.test(m.to.trim())) throw new Error('This account has no email address');
   const from = env('GMAIL_USER');
   const info = await mailer().sendMail({
     from: { name: m.senderName || 'Khushbuwaala', address: from },

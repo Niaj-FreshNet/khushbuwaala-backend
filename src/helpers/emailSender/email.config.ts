@@ -20,7 +20,12 @@ export async function sendEmail(
   htmlContent: string,
   textContent?: string,
 ): Promise<unknown> {
-  const recipients = to.map((recipient) => recipient.email).join(', ');
+  // Social accounts without an email have a "@….invalid" stand-in address: never mail it.
+  const recipients = to
+    .map((recipient) => recipient.email)
+    .filter((e) => e && !/\.invalid$/i.test(e.trim()))
+    .join(', ');
+  if (!recipients) return null;
 
   const mailOptions = {
     from: `"Khushbuwaala" <${process.env.GMAIL_USER}>`,
