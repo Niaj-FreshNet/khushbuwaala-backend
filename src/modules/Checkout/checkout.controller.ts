@@ -4,7 +4,7 @@ import AppError from "../../errors/AppError";
 import httpStatus from "http-status";
 import { prisma } from "../../../prisma/client";
 import { dgepayGateway, innerReply, type DgepayReply } from "./checkout.service";
-import { txnIdFrom } from "./dgepayStatus";
+import { sealedDataFrom, txnIdFrom } from "./dgepayStatus";
 import { latestDgepayPaymentFor, verifyDgepayPayment } from "./dgepayVerify";
 import { makeInvoice } from "./checkout.utils";
 import { errorMessage, httpErrorOf } from '../../utils/errorInfo';
@@ -160,11 +160,7 @@ export const CheckoutController = {
     const failUrl = process.env.DGEPAY_FAIL_REDIRECT || `${site}/error`;
 
     let decrypted: DgepayReply | undefined;
-    const encrypted =
-      (typeof req.body === "string" && req.body.length > 20 && req.body) ||
-      (typeof req.query?.data === "string" && req.query.data.length > 20 && req.query.data) ||
-      (req.body && typeof req.body === "object" && typeof (req.body as { data?: unknown }).data === "string" && String((req.body as { data: string }).data).length > 20 && (req.body as { data: string }).data) ||
-      "";
+    const encrypted = sealedDataFrom(req.query, req.body);
     if (encrypted) {
       try { decrypted = dgepayGateway.decryptPayload(encrypted); } catch { /* not encrypted */ }
     }

@@ -7,7 +7,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../prisma/client';
 import { dgepayGateway } from './checkout.service';
-import { classifyDgepayStatus, orderAfterPayment, type DgepayOutcome } from './dgepayStatus';
+import { bankTxnIdFrom, classifyDgepayStatus, orderAfterPayment, type DgepayOutcome } from './dgepayStatus';
 import { DiscountServices } from '../Discount/discount.service';
 import { sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
 import { onOrderPlaced } from '../Messaging/messaging.service';
@@ -87,7 +87,7 @@ export async function verifyDgepayPayment(paymentId: string, trigger: string): P
       data: {
         status: 'COMPLETED',
         gatewayStatus: 'COMPLETED',
-        gatewayTrxId: String((reply?.data && typeof reply.data === 'object' ? reply.data.bank_txn_id || reply.data.dgepay_txn_id : reply?.bank_txn_id) || payment.gatewayPaymentId || ''),
+        gatewayTrxId: bankTxnIdFrom(reply) || payment.gatewayPaymentId || '',
         gatewayResponse: response,
       },
     });

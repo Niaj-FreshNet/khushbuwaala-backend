@@ -23,6 +23,10 @@ const reportedAmountOf = (reply: DgepayReply | undefined): number => {
  * What a status answer means. Only an explicit success with (when given) the full amount counts
  * as paid; an explicit failure is failed; anything else (pending, unknown shape, a lower amount)
  * is unclear and must be left for another check or a person.
+ *
+ * What DGePay really answers for a paid transaction (seen on a live payment, 2026-12-05) has no
+ * status field: only data.message "TRANSACTION SUCCESS" with data.status_code "3". Both are
+ * needed. Its failure and cancel answers have not been seen, so none are guessed here.
  */
 export function classifyDgepayStatus(reply: DgepayReply | undefined, expectedAmount: number): {
   outcome: DgepayOutcome;
@@ -32,11 +36,60 @@ export function classifyDgepayStatus(reply: DgepayReply | undefined, expectedAmo
   const words = statusWords(reply);
   const amount = reportedAmountOf(reply);
   const amountOk = !Number.isFinite(amount) || amount <= 0 || amount + 1 >= Number(expectedAmount);
-  if (words.some((w) => SUCCESS.includes(w))) {
+  const failed = words.some((w) => FAILURE.includes(w));
+  const inner = reply && reply.data && typeof reply.data === 'object' ? reply.data : undefined;
+  const said = String(inner?.message ?? '').trim().toUpperCase();
+  const confirmed = said === 'TRANSACTION SUCCESS' && String(inner?.status_code) === '3';
+  if (confirmed) {
+    words.push(said);
+    // an answer that says both success and failure is for a person
+    if (failed) return { outcome: 'unclear', words, amount };
+  }
+  if (confirmed || words.some((w) => SUCCESS.includes(w))) {
     return { outcome: amountOk ? 'paid' : 'unclear', words, amount };
   }
-  if (words.some((w) => FAILURE.includes(w))) return { outcome: 'failed', words, amount };
+  if (failed) return { outcome: 'failed', words, amount };
   return { outcome: 'unclear', words, amount };
+}
+
+/**
+ * A status answer may be plain JSON, encrypted as a whole, or encrypted inside `data`.
+ * `decrypt` is the gateway's decryptPayload.
+ */
+export function readStatusReply(body: unknown, decrypt: (sealed: string) => DgepayReply): DgepayReply {
+  let reply: DgepayReply;
+  if (body && typeof body === 'object') {
+    reply = body as DgepayReply;
+  } else {
+    const text = String(body ?? '');
+    try {
+      const parsed: unknown = JSON.parse(text);
+      reply = parsed && typeof parsed === 'object' ? (parsed as DgepayReply) : decrypt(String(parsed));
+    } catch {
+      reply = decrypt(text);
+    }
+  }
+  return typeof reply.data === 'string' && reply.data ? { ...reply, data: decrypt(reply.data) } : reply;
+}
+
+/** The payment company's own transaction number, for matching with a statement. */
+export function bankTxnIdFrom(reply: DgepayReply | undefined): string {
+  const inner = reply && reply.data && typeof reply.data === 'object' ? reply.data : reply;
+  const found = [inner?.bank_txn_id, inner?.dgepay_txn_id, inner?.third_party_txn_number, inner?.txn_number, inner?.txn_id].find(
+    (v) => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number'
+  );
+  return found === undefined ? '' : String(found).trim();
+}
+
+/**
+ * The encrypted text DGePay sent with the customer, from the query or the body ('' when there is
+ * none). DGePay puts base64 into the return address without encoding it, so every "+" reads back
+ * as a space: they are put back, or the text cannot be decrypted.
+ */
+export function sealedDataFrom(query: unknown, body: unknown): string {
+  const dataOf = (v: unknown) => (v && typeof v === 'object' ? (v as { data?: unknown }).data : undefined);
+  const found = [body, dataOf(query), dataOf(body)].find((v): v is string => typeof v === 'string' && v.length > 20);
+  return found ? found.trim().replace(/ /g, '+') : '';
 }
 
 /** The names DGePay (and older integrations) have used for the transaction id on the way back. */

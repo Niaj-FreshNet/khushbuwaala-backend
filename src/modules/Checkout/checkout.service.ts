@@ -1,6 +1,7 @@
 import axios, { AxiosInstance } from "axios";
 import CryptoJS from "crypto-js";
 import { errorMessage } from '../../utils/errorInfo';
+import { readStatusReply } from './dgepayStatus';
 
 /** A DGePay reply. The shape differs between calls (and can be encrypted inside `data`); only these fields are read. */
 export interface DgepayReply {
@@ -244,15 +245,7 @@ class DgePayGatewayService {
       responseType: "text",
     });
 
-    const reply = (typeof data === "object" && data ? data : {}) as DgepayReply;
-    let parsedData: DgepayReply = reply;
-    if (typeof data === "string" && data.length > 10) {
-      parsedData = this.decryptPayload(data);
-    } else if (typeof reply.data === "string") {
-      parsedData = this.decryptPayload(reply.data);
-    }
-
-    return parsedData;
+    return readStatusReply(data, (sealed) => this.decryptPayload(sealed));
   }
 }
 
