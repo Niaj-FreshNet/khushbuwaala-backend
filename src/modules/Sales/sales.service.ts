@@ -10,6 +10,8 @@ import {
 import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
 import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
+import { detectDistrict } from '../../utils/bdDistrict';
+import { asAddress } from '../../types/records';
 import { generateInvoice } from '../../helpers/generateInvoice';
 import { FinanceServices, snapshotOrderCosts } from '../Finance/finance.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit } from '../../utils/orderStock';
@@ -114,6 +116,9 @@ const createSale = async (
   // Accept both naming styles so no caller silently loses data.
   const shippingCost = payload.shippingCost ?? payload.deliveryCharge;
   const discountAmount = payload.discountAmount ?? payload.discount;
+
+  // Staff type the full address; the district is read from it unless they picked one.
+  const saleDistrict = customerInfo?.district?.trim() || detectDistrict(customerInfo?.address) || null;
 
   const requestedStatus = String(payload.status || '').toUpperCase();
   if (requestedStatus && !(Object.values(OrderStatus) as string[]).includes(requestedStatus)) {
@@ -283,7 +288,7 @@ const createSale = async (
             phone: customerInfo?.phone || null,
             email: customerInfo?.email || null,
             address: customerInfo?.address || null,
-            district: customerInfo?.district || null,
+            district: saleDistrict,
             thana: customerInfo?.thana || null,
           },
           billing: {
@@ -291,7 +296,7 @@ const createSale = async (
             phone: customerInfo?.phone || null,
             email: customerInfo?.email || null,
             address: customerInfo?.address || null,
-            district: customerInfo?.district || null,
+            district: saleDistrict,
             thana: customerInfo?.thana || null,
           },
           productIds: safeProductIds,
@@ -799,6 +804,11 @@ const updateSale = async (orderId: string, payload: UpdateSalePayload, user: Aut
       for (const k of ['name', 'phone', 'email', 'address', 'district'] as const) {
         const v = payload[k];
         if (v !== undefined) contact[k] = v;
+      }
+      // A new address with no district (none sent, none saved): read the district from it.
+      if (contact.address && !contact.district && !String(asAddress(existing.shipping).district || '').trim()) {
+        const found = detectDistrict(contact.address);
+        if (found) contact.district = found;
       }
       if (Object.keys(contact).length) {
         const merge = (j: unknown): Prisma.InputJsonObject => ({ ...(j && typeof j === 'object' && !Array.isArray(j) ? (j as Prisma.InputJsonObject) : {}), ...contact });

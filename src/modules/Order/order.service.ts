@@ -22,6 +22,7 @@ import { errorMessage } from '../../utils/errorInfo';
 import { buildMetaPurchasePayload, type CapiOrder } from '../../utils/metaPurchase';
 
 import { toLocalBdMobile } from '../../utils/bdPhone';
+import { detectDistrict } from '../../utils/bdDistrict';
 
 /** Messages the shop matches to show the error under the right box (keep the words "mobile number"). */
 export const CHECKOUT_PHONE_ERROR = 'Please enter a valid 11-digit mobile number (01XXXXXXXXX) so we can confirm and deliver your order.';
@@ -431,7 +432,8 @@ const createOrderWithCartItems = async (payload: {
             phone: shippingAddress?.phone || customerInfo?.phone || null,
             email: shippingAddress?.email || customerInfo?.email || null,
             address: shippingAddress?.address || customerInfo?.address || null,
-            district: shippingAddress?.district || customerInfo?.district || null,
+            // no district given: read it from the address (stored only; the price above is already set)
+            district: shippingAddress?.district || customerInfo?.district || detectDistrict(shippingAddress?.address || customerInfo?.address) || null,
             thana: shippingAddress?.thana || customerInfo?.thana || null,
             fbp: payload.fbp || null, // ✅ Store fbp
             fbc: payload.fbc || null, // ✅ Store fbc
@@ -441,7 +443,7 @@ const createOrderWithCartItems = async (payload: {
             phone: billingAddress?.phone || shippingAddress?.phone || customerInfo?.phone || null,
             email: billingAddress?.email || shippingAddress?.email || customerInfo?.email || null,
             address: billingAddress?.address || shippingAddress?.address || customerInfo?.address || null,
-            district: billingAddress?.district || shippingAddress?.district || customerInfo?.district || null,
+            district: billingAddress?.district || shippingAddress?.district || customerInfo?.district || detectDistrict(billingAddress?.address || shippingAddress?.address || customerInfo?.address) || null,
             thana: billingAddress?.thana || shippingAddress?.thana || customerInfo?.thana || null,
           },
           productIds: safeProductIds,
@@ -640,8 +642,16 @@ const updateOrder = async (orderId: string, payload: UpdateOrderPayload, user: A
       if (payload.coupon !== undefined) data.coupon = payload.coupon ? String(payload.coupon).trim().toUpperCase() : null;
       if (payload.additionalNotes !== undefined) data.additionalNotes = payload.additionalNotes ?? null;
 
-      if (payload.shipping !== undefined) data.shipping = payload.shipping;
-      if (payload.billing !== undefined) data.billing = payload.billing;
+      // An address saved with an empty district gets the district read from it.
+      const withDistrict = <T,>(j: T): T => {
+        if (!j || typeof j !== 'object' || Array.isArray(j)) return j;
+        const a = j as { address?: unknown; district?: unknown };
+        if (String(a.district ?? '').trim() || typeof a.address !== 'string') return j;
+        const found = detectDistrict(a.address);
+        return found ? ({ ...j, district: found } as T) : j;
+      };
+      if (payload.shipping !== undefined) data.shipping = withDistrict(payload.shipping);
+      if (payload.billing !== undefined) data.billing = withDistrict(payload.billing);
 
       if (payload.name !== undefined) data.name = payload.name;
       if (payload.phone !== undefined) data.phone = payload.phone;
