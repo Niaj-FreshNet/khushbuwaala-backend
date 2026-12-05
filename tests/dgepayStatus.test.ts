@@ -41,6 +41,12 @@ test("DGePay's real success answer is paid, with the amount check kept", () => {
   assert.equal(bankTxnIdFrom(livePaid), 'B1');
 });
 
+test("DGePay's real failure answer is failed, only with both its message and code", () => {
+  assert.equal(classifyDgepayStatus(withData({ message: 'TRANSACTION FAILED', status_code: '4' }), 10).outcome, 'failed');
+  assert.equal(classifyDgepayStatus(withData({ message: 'TRANSACTION FAILED', status_code: '3' }), 10).outcome, 'unclear');
+  assert.equal(classifyDgepayStatus(withData({ status_code: '4' }), 10).outcome, 'unclear');
+});
+
 test('anything short of that stays unclear', () => {
   assert.equal(classifyDgepayStatus(liveUnpaid, 10).outcome, 'unclear');
   assert.equal(classifyDgepayStatus(withData({ status_code: '1' }), 10).outcome, 'unclear');

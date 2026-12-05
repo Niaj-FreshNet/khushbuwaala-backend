@@ -34,7 +34,7 @@ True cost = average liquid cost x size + packaging lines.
 - Query values are unchecked text: validate enums with `isEnumValue` before passing them to Prisma (an invalid value is a 500).
 - Customer text going into email HTML goes through `esc()` in `emails.ts`. Contact form → `CONTACT_EMAIL` or `ADMIN_EMAIL`.
 - DGePay: the callback's `transaction_id` is the gateway id (`Payment.gatewayPaymentId`), not our `Payment.id`.
-- DGePay answers (seen live 2026-12-05): a paid one has no status field, only `data.message` "TRANSACTION SUCCESS" + `data.status_code` "3"; failure and cancel answers are not yet seen, so they stay unclear. A status reply may be plain JSON or encrypted (`readStatusReply`). The return address carries unencoded base64: spaces must go back to "+" (`sealedDataFrom`).
+- DGePay answers (seen live 2026-12-05): no status field, only `data.message` + `data.status_code`: "TRANSACTION SUCCESS"/"3" paid, "TRANSACTION FAILED"/"4" failed; unknown session = `{success:0,error}`; a cancel answer is not yet seen. Status replies arrive as plain JSON; `readStatusReply` also takes encrypted ones. The return address carries unencoded base64: spaces must go back to "+" (`sealedDataFrom`).
 
 ## Checks
 `npx tsc --noEmit`, `npm run lint` (0 problems; fails on any warning), `npm test` (node:test via ts-node, no database). `dist/` is not in git: the server builds it on deploy.

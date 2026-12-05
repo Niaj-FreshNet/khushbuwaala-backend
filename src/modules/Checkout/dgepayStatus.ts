@@ -24,9 +24,10 @@ const reportedAmountOf = (reply: DgepayReply | undefined): number => {
  * as paid; an explicit failure is failed; anything else (pending, unknown shape, a lower amount)
  * is unclear and must be left for another check or a person.
  *
- * What DGePay really answers for a paid transaction (seen on a live payment, 2026-12-05) has no
- * status field: only data.message "TRANSACTION SUCCESS" with data.status_code "3". Both are
- * needed. Its failure and cancel answers have not been seen, so none are guessed here.
+ * What DGePay really answers (seen on this merchant account, 2026-12-05) has no status field,
+ * only data.message with data.status_code: "TRANSACTION SUCCESS" / "3" when paid and
+ * "TRANSACTION FAILED" / "4" when not. Both parts are needed. Any other pair (a cancel answer
+ * has not been seen) is unclear.
  */
 export function classifyDgepayStatus(reply: DgepayReply | undefined, expectedAmount: number): {
   outcome: DgepayOutcome;
@@ -36,18 +37,17 @@ export function classifyDgepayStatus(reply: DgepayReply | undefined, expectedAmo
   const words = statusWords(reply);
   const amount = reportedAmountOf(reply);
   const amountOk = !Number.isFinite(amount) || amount <= 0 || amount + 1 >= Number(expectedAmount);
-  const failed = words.some((w) => FAILURE.includes(w));
   const inner = reply && reply.data && typeof reply.data === 'object' ? reply.data : undefined;
   const said = String(inner?.message ?? '').trim().toUpperCase();
-  const confirmed = said === 'TRANSACTION SUCCESS' && String(inner?.status_code) === '3';
-  if (confirmed) {
-    words.push(said);
-    // an answer that says both success and failure is for a person
-    if (failed) return { outcome: 'unclear', words, amount };
-  }
-  if (confirmed || words.some((w) => SUCCESS.includes(w))) {
-    return { outcome: amountOk ? 'paid' : 'unclear', words, amount };
-  }
+  const code = String(inner?.status_code);
+  const confirmed = said === 'TRANSACTION SUCCESS' && code === '3';
+  const refused = said === 'TRANSACTION FAILED' && code === '4';
+  const failed = refused || words.some((w) => FAILURE.includes(w));
+  const succeeded = confirmed || words.some((w) => SUCCESS.includes(w));
+  if (confirmed || refused) words.push(said);
+  // an answer that says both success and failure is for a person
+  if (succeeded && failed) return { outcome: 'unclear', words, amount };
+  if (succeeded) return { outcome: amountOk ? 'paid' : 'unclear', words, amount };
   if (failed) return { outcome: 'failed', words, amount };
   return { outcome: 'unclear', words, amount };
 }
