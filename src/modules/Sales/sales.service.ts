@@ -13,7 +13,7 @@ import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
 import { detectDistrict } from '../../utils/bdDistrict';
 import { asAddress } from '../../types/records';
 import { generateInvoice } from '../../helpers/generateInvoice';
-import { FinanceServices, snapshotOrderCosts } from '../Finance/finance.service';
+import { FinanceServices, snapshotOrderCosts, summaryShareOf } from '../Finance/finance.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit } from '../../utils/orderStock';
 import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
 import { isEnumValue } from '../../utils/enumValue';
@@ -554,6 +554,7 @@ const getAllSales = async (queryParams: Record<string, unknown>, user?: AuthUser
       customer: customerData,
       // Canceled → profit 0, Returned → -courier charge (same rule as orders)
       ...(isSuperAdmin ? { orderItemCosts: FinanceServices.resolveOrderItemCosts({ ...order, orderItemCosts: costsByOrder.get(order.id) ?? [] }) } : {}),
+      summaryShare: summaryShareOf(order),
     };
   });
 

@@ -722,6 +722,23 @@ export const getLedgerTransactions = async (query: { startDate?: string; endDate
     };
 };
 
+/**
+ * One order's part of the list summary (Filtered, COD, Bill, RCV, Paid, Due), by the same rule as the
+ * summary itself. The admin adds up the ticked rows' parts to show their own summary.
+ */
+export const summaryShareOf = (order: OrderMoneyInput) => {
+    const f = calculateOrderFinancials(order);
+    const counted = !f.isCanceledOrReturned;
+    return {
+        counted,
+        valid: counted ? Number(f.isValidOrderCount) : 0,
+        cod: counted ? Number(order.amount) || 0 : 0,
+        bill: counted ? Number(f.productBill) : 0,
+        rcv: Number(f.netReceivable),
+        paid: counted && !!f.isPaid,
+    };
+};
+
 export const FinanceServices = {
     upsertVariantPackagingCost,
     upsertComboPackagingCost,

@@ -13,7 +13,7 @@ import { subDays, startOfDay, endOfDay, startOfMonth, format, startOfWeek, endOf
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
 import { sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
 import { onOrderPlaced, onOrderStatus } from '../Messaging/messaging.service';
-import { calculateOrderFinancials, FinanceServices, snapshotOrderCosts } from '../Finance/finance.service';
+import { calculateOrderFinancials, FinanceServices, snapshotOrderCosts, summaryShareOf } from '../Finance/finance.service';
 import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
 import { isEnumValue } from '../../utils/enumValue';
 import type { AuthUser } from '../../types';
@@ -149,6 +149,7 @@ const getAllOrders = async (queryParams: Record<string, unknown>, user?: AuthUse
     ...order,
     customer: customerOf(order),
     orderItemCosts: isSuperAdmin ? FinanceServices.resolveOrderItemCosts({ ...order, orderItemCosts: costsByOrder.get(order.id) ?? [] }) : [],
+    summaryShare: summaryShareOf(order),
   }));
 
   return { meta, summary, data: normalizedOrders };
