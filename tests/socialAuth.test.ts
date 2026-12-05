@@ -57,6 +57,14 @@ test('linking a never-confirmed account confirms it and drops the unproven passw
   assert.equal(d.update.verificationToken, null);
 });
 
+test('an email typed into the profile (never confirmed) is treated like an unconfirmed account', () => {
+  const d = decideSocialAccount(google(), null, acct({ emailUnconfirmed: true }));
+  assert.equal(d.kind, 'signIn');
+  if (d.kind !== 'signIn') return;
+  assert.equal(d.update.password, null);
+  assert.equal(d.update.emailUnconfirmed, false);
+});
+
 test('without a verified email an existing account is never matched', () => {
   const d = decideSocialAccount(google({ verifiedEmail: null }), null, acct());
   assert.equal(d.kind, 'create');

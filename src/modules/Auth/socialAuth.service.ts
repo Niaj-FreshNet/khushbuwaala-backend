@@ -198,6 +198,7 @@ const accountSelect = {
   email: true,
   role: true,
   isVerified: true,
+  emailUnconfirmed: true,
   password: true,
   googleId: true,
   facebookId: true,

@@ -23,6 +23,8 @@ export type AccountLite = {
   email: string;
   role: string;
   isVerified: boolean;
+  /** Email changed in the profile without a code; missing on older accounts (= false). */
+  emailUnconfirmed?: boolean | null;
   password?: string | null;
   googleId?: string | null;
   facebookId?: string | null;
@@ -86,11 +88,12 @@ export const decideSocialAccount = (
 
     const update: Record<string, unknown> = { [field]: profile.providerId };
     if (!byEmail.imageUrl && profile.imageUrl) update.imageUrl = profile.imageUrl;
-    if (!byEmail.isVerified) {
+    if (!byEmail.isVerified || byEmail.emailUnconfirmed === true) {
       // The provider proved this person owns the address. A password set on an account that was
       // never confirmed may belong to someone else who typed this address, so it is dropped.
       Object.assign(update, {
         isVerified: true,
+        emailUnconfirmed: false,
         password: null,
         verificationToken: null,
         verificationTokenExpiry: null,

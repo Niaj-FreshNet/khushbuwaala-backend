@@ -167,7 +167,8 @@ const updateUser = async (id: string, data: ProfileUpdate) => {
 
   // Role is never changed through profile updates (see PATCH /auth/approve-role).
 
-  if (data.email !== undefined) {
+  // An empty box keeps the current address (accounts made with Facebook may have none to show).
+  if (data.email !== undefined && String(data.email).trim()) {
     const cleanEmail = String(data.email).trim().toLowerCase();
 
     const existing = await prisma.user.findFirst({
@@ -181,7 +182,12 @@ const updateUser = async (id: string, data: ProfileUpdate) => {
       throw new AppError(httpStatus.CONFLICT, 'Email is already in use by another account');
     }
 
-    updateData.email = cleanEmail;
+    const current = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+    if (current && current.email !== cleanEmail) {
+      updateData.email = cleanEmail;
+      // Nobody proved they own the new address, so Google/Facebook sign-in must not trust it.
+      updateData.emailUnconfirmed = true;
+    }
   }
 
   const incomingPhone = data.phone !== undefined ? data.phone : data.contact;

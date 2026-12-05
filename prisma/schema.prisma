@@ -119,6 +119,9 @@ model User {
   // purpose: most accounts have neither, and a plain unique index treats every missing value as
   // the same null. Uniqueness is kept by the sign-in code (it looks the id up first).
   googleId                String?
+  // true after the email was changed in the profile (no confirmation code there): a social
+  // sign-in treats such an account as unconfirmed (socialAuth.pure.ts). Missing = false.
+  emailUnconfirmed        Boolean?
   facebookId              String?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt

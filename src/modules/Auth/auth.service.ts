@@ -137,6 +137,7 @@ const verifyEmail = async (email: string, token: string) => {
     },
     data: {
       isVerified: true,
+      emailUnconfirmed: false,
       verificationToken: null,
       verificationTokenExpiry: null,
     },
