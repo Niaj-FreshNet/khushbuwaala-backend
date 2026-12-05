@@ -4,6 +4,7 @@ import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
 import httpStatus from 'http-status';
 import { PrismaQueryBuilder } from '../../builder/QueryBuilder';
 import { OrderSource, OrderStatus, Prisma, SaleType, type OrderItemCost } from '@prisma/client';
+import { undoExchange } from '../Sales/exchange.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit, cancelAbandonedCheckout } from '../../utils/orderStock';
 import { priceWebsiteOrder } from './orderPricing';
 import { generateInvoice } from '../../helpers/generateInvoice';
@@ -661,7 +662,9 @@ const updateOrder = async (orderId: string, payload: UpdateOrderPayload, user: A
 
       if (payload.amount !== undefined) {
         const amt = cleanNumber(payload.amount, 'amount');
-        if (amt! <= 0) throw new AppError(httpStatus.BAD_REQUEST, 'amount must be > 0');
+        // An exchange sale can be 0 or below (the shop gave money back); any other order must be above 0
+        const exchangeSale = (Number(existing.exchangeCredit) || 0) > 0;
+        if (exchangeSale ? !Number.isFinite(amt) : amt! <= 0) throw new AppError(httpStatus.BAD_REQUEST, 'amount must be > 0');
         data.amount = amt;
       }
 
@@ -1374,6 +1377,8 @@ const deleteOrder = async (orderId: string) => {
   const result = await prisma.$transaction(async (tx) => {
     // 0️⃣ Put stock back if this order still holds it
     await returnStockBeforeDelete(tx, existing);
+    // A sale with an exchange: the returned items leave the shelf again, the earlier order is unlinked
+    await undoExchange(tx, existing);
 
     // Child rows that require the order (otherwise the delete is rejected)
     await tx.orderItemCost.deleteMany({ where: { orderId } });

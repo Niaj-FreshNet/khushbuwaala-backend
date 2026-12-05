@@ -3,6 +3,7 @@ import catchAsync from '../../utils/catchAsync';
 import sendResponse from '../../utils/sendResponse';
 import { SaleServices } from './sales.service';
 import { requireUser } from '../../utils/requestUser';
+import { findExchangeable } from './exchange.service';
 
 // Create a manual sale
 const createSale = catchAsync(async (req: Request, res: Response) => {
@@ -69,6 +70,12 @@ const getSalesByCustomer = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+// Earlier delivered items this customer could bring back in an exchange
+const getExchangeable = catchAsync(async (req: Request, res: Response) => {
+  const data = await findExchangeable(String(req.params.phone || ''));
+  sendResponse(res, { statusCode: 200, success: true, message: 'Exchangeable items', data });
+});
+
 // Update sale status
 const updateSaleStatus = catchAsync(async (req: Request, res: Response) => {
   const saleId = req.params.id;
@@ -122,6 +129,7 @@ export const SalesController = {
   getMySales,
   getSaleById,
   getSalesByCustomer,
+  getExchangeable,
   updateSaleStatus,
   updateSale,
   deleteSale,

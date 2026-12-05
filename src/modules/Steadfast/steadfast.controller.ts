@@ -66,7 +66,7 @@ export const sendOrderToSteadfast = async (req: Request, res: Response, next: Ne
             recipient_name: shippingInfo.name || order.name || 'Valued Customer',
             recipient_phone: shippingInfo.phone || order.phone || '',
             recipient_address: shippingInfo.address || order.address || '',
-            cod_amount: order.isPaid ? 0 : Number(order.amount || 0),
+            cod_amount: order.isPaid ? 0 : Math.max(0, Number(order.amount || 0)), // an exchange can leave a sale below zero
             note: finalNote,
             item_description: itemDescription,
             total_lot: order.orderItems.length || 1,

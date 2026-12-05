@@ -10,6 +10,7 @@ import { PRODUCT_ERROR_MESSAGES } from '../Product/product.constant';
 import { asAddress } from '../../types/records';
 import { nextRef } from '../../utils/shortRef';
 import { NOT_COST_CATEGORIES } from '../Expense/expense.constant';
+import { asExchangeItems, exchangeCostRows } from '../Sales/exchange.pure';
 import type { Prisma, ProductVariant } from '@prisma/client';
 
 // ---------- helpers (add near the top, below imports) ----------
@@ -53,6 +54,7 @@ export type OrderMoneyInput = {
     shippingCost?: number | null;
     deliveryCharge?: number | null;
     discountAmount?: number | null;
+    exchangeCredit?: number | null; // items brought back from an earlier order (Sales/exchange.pure.ts)
     returnChargeCollected?: number | null;
     shipping?: unknown; // JSON address
     orderItems?: { price?: number | null; quantity?: number | null }[] | null;
@@ -312,6 +314,9 @@ export const snapshotOrderCosts = async (orderId: string) => {
         });
     }
 
+    // Items the customer brought back in an exchange: negative rows (revenue and cost reversed).
+    costSnapshots.push(...exchangeCostRows(order.id, asExchangeItems(order.exchange)));
+
     if (costSnapshots.length > 0) {
         await prisma.$transaction([
             prisma.orderItemCost.deleteMany({ where: { orderId } }),
@@ -567,7 +572,9 @@ export const calculateOrderFinancials = (order: OrderMoneyInput) => {
 
     // Sales figure = what the customer pays for products: item lines minus order discounts
     // (coupons / extra discount), the same rule the Finance summary uses.
-    const billAfterDiscount = Math.max(0, productBill - (Number(order.discountAmount) || 0));
+    // An exchange credit is taken off too (the returned item's money was counted on its first order).
+    const exchangeCredit = Number(order.exchangeCredit) || 0;
+    const billAfterDiscount = Math.max(0, productBill - (Number(order.discountAmount) || 0) - exchangeCredit);
     const validBill = !isCanceledOrReturned ? (isShowroom ? Number(order.amount || billAfterDiscount) : billAfterDiscount) : 0;
     const isValidOrderCount = !isCanceledOrReturned ? 1 : 0;
 
@@ -576,7 +583,7 @@ export const calculateOrderFinancials = (order: OrderMoneyInput) => {
         // Showroom sales are instant full cash received if paid or completed
         netReceivable = !isCanceledOrReturned ? Number(order.amount || productBill) : 0;
     } else if (isDeliveredOrCompleted && order.isPaid === true) {
-        netReceivable = Math.max(0, productBill - effectiveDeliveryDeduction - codCharge);
+        netReceivable = Math.max(0, productBill - exchangeCredit - effectiveDeliveryDeduction - codCharge);
     } else if (courierReturnResult(order)) {
         // Parcel came back: collected delivery charge minus the courier fee
         netReceivable = courierReturnResult(order)!.net;

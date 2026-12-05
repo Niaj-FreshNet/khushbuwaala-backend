@@ -20,6 +20,8 @@ import { isEnumValue } from '../../utils/enumValue';
 import type { AuthUser } from '../../types';
 import type { UpdateOrderPayload } from '../Order/order.interface';
 import { onOrderStatus } from '../Messaging/messaging.service';
+import { applyExchange, prepareExchange, undoExchange, type ExchangeRequest } from './exchange.service';
+import { exchangeCreditOf, saleTotalWithExchange } from './exchange.pure';
 
 // Treat “sales” as orders with a non-WEBSITE orderSource
 const MANUAL_SOURCES: OrderSource[] = [
@@ -94,6 +96,8 @@ const createSale = async (
       thana?: string;
       reference?: string;
     } | null;
+    // Items the customer brings back from earlier orders (see exchange.pure.ts)
+    exchange?: ExchangeRequest[];
   },
   userId?: string | null
 ) => {
@@ -255,7 +259,12 @@ const createSale = async (
   const shipping = Math.max(0, Number(shippingCost || 0));
   // Order.discountAmount is an Int column; a decimal value would make Prisma reject the sale.
   const discountValue = Math.max(0, Math.round(Number(discountAmount || 0)));
-  const serverAmount = amount ? Number(amount) : Math.max(0, subtotal - discountValue) + shipping;
+  // Exchange: checked before anything is saved; the server works out the credit and the total.
+  const exchangeItems = await prepareExchange(payload.exchange);
+  const exchangeCredit = exchangeCreditOf(exchangeItems);
+  const serverAmount = exchangeItems.length
+    ? saleTotalWithExchange({ subtotal, discount: discountValue, credit: exchangeCredit, shipping })
+    : amount ? Number(amount) : Math.max(0, subtotal - discountValue) + shipping;
   const invoice = await generateInvoice();
 
   const safeProductIds = [...new Set(cartItems.map((ci) => ci.productId).filter(Boolean))] as string[];
@@ -279,6 +288,10 @@ const createSale = async (
           additionalNotes: noteParts.join(' | '),
           ...(requestedStatus ? { status: requestedStatus as OrderStatus } : {}),
           ...(saleTime ? { orderTime: saleTime } : {}),
+          ...(['DELIVERED', 'COMPLETED'].includes(requestedStatus) ? { deliveredAt: saleTime ?? new Date() } : {}),
+          ...(exchangeItems.length
+            ? { exchange: { items: exchangeItems } as unknown as Prisma.InputJsonValue, exchangeCredit }
+            : {}),
           name: customerInfo?.name || null,
           phone: customerInfo?.phone || null,
           email: customerInfo?.email || null,
@@ -366,6 +379,9 @@ const createSale = async (
           });
         }),
       ]);
+
+      // Returned items back on the shelf, earlier order linked to this sale
+      await applyExchange(tx, exchangeItems, created);
 
       return created;
     },
@@ -923,6 +939,8 @@ const deleteSale = async (id: string) => {
   const result = await prisma.$transaction(async (tx) => {
     // Put the stock back if this sale still holds it (was never done before)
     await returnStockBeforeDelete(tx, existing);
+    // An exchange on this sale: the returned items leave the shelf again, the earlier order is unlinked
+    await undoExchange(tx, existing);
 
     // Delete associated CartItems
     await tx.cartItem.deleteMany({

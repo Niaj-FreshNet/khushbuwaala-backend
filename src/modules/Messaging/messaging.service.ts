@@ -428,6 +428,12 @@ const queueOrderEvent = async (orderId: string, event: AutomationEvent) => {
 
 /** Call after an order's status changed (any place that changes it). Never throws. */
 export function onOrderStatus(orderId: string, status: string | null | undefined, previous?: string | null) {
+  // The first time an order is delivered or completed: remembered for the 7-day exchange window
+  if ((status === 'DELIVERED' || status === 'COMPLETED') && previous !== status) {
+    prisma.order
+      .updateMany({ where: { id: orderId, OR: [{ deliveredAt: null }, { deliveredAt: { isSet: false } }] }, data: { deliveredAt: new Date() } })
+      .catch((e) => console.error('[orders] deliveredAt', orderId, errorMessage(e)));
+  }
   const event = EVENT_FOR_STATUS[String(status || '')];
   if (!event || (previous && previous === status)) return;
   queueOrderEvent(orderId, event).catch((e) => console.error('[messages] queue', event, orderId, errorMessage(e)));

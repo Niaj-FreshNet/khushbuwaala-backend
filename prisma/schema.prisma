@@ -401,6 +401,16 @@ model Order {
   courierReview       String? // set when Steadfast and our order disagree; a person must check
   courierSyncedAt     DateTime?
 
+  // When the order first became DELIVERED or COMPLETED (exchange window). Older orders: missing.
+  deliveredAt DateTime?
+
+  // Exchange (modules/Sales/exchange.pure.ts). On the NEW sale: `exchange` = { items: ExchangeItem[] }
+  // (items the customer brought back) and `exchangeCredit` = their total credit, taken off the amount.
+  // On the OLD order: `exchangedOut` = ExchangedOut[] (which line went into which sale); its money is unchanged.
+  exchange       Json?
+  exchangeCredit Float?
+  exchangedOut   Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

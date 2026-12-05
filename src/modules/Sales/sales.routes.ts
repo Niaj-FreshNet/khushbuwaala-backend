@@ -42,6 +42,12 @@ router.get(
   SalesController.getSalesByCustomer
 );
 
+router.get(
+  '/exchangeable/:phone',
+  auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'),
+  SalesController.getExchangeable
+);
+
 router.patch(
   '/update-sale-status/:id',
   auth('SALESMAN', 'ADMIN', 'SUPER_ADMIN'),
