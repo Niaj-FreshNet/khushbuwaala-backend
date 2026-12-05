@@ -105,7 +105,7 @@ const AREAS: Record<string, string[]> = {
   ],
   Mymensingh: ['bhaluka', 'trishal', 'muktagacha', 'gafargaon', 'ভালুকা', 'ত্রিশাল', 'মুক্তাগাছা', 'গফরগাঁও'],
   Sylhet: ['bishwanath', 'biswanath', 'zindabazar', 'ambarkhana', 'beanibazar', 'golapganj', 'jaintiapur', 'kanaighat', 'shahjalal upashahar', 'বিশ্বনাথ', 'জিন্দাবাজার', 'আম্বরখানা', 'বিয়ানীবাজার', 'গোলাপগঞ্জ', 'জৈন্তাপুর', 'কানাইঘাট'],
-  Brahmanbaria: ['ashuganj', 'sarail', 'akhaura', 'আশুগঞ্জ', 'সরাইল', 'আখাউড়া'],
+  Brahmanbaria: ['ashuganj', 'sarail', 'akhaura', 'bancharampur', 'banchharampur', 'bancarampur', 'বাঞ্ছারামপুর', 'আশুগঞ্জ', 'সরাইল', 'আখাউড়া'],
   Cumilla: ['chandina', 'daudkandi', 'laksam', 'chauddagram', 'debidwar', 'homna', 'muradnagar', 'barura', 'চান্দিনা', 'দাউদকান্দি', 'লাকসাম', 'চৌদ্দগ্রাম', 'দেবিদ্বার', 'হোমনা', 'মুরাদনগর', 'বরুড়া'],
   Chandpur: ['hajiganj', 'hajigonj', 'matlab', 'faridganj', 'হাজীগঞ্জ', 'মতলব', 'ফরিদগঞ্জ'],
   Sirajganj: ['raiganj', 'shahjadpur', 'ullapara', 'belkuchi', 'রায়গঞ্জ', 'শাহজাদপুর', 'উল্লাপাড়া', 'বেলকুচি'],
@@ -122,6 +122,17 @@ const AREAS: Record<string, string[]> = {
   Tangail: ['madhupur', 'মধুপুর'],
   Rajshahi: ['godagari', 'boalia', 'গোদাগাড়ী'],
   Khulna: ['sonadanga', 'khalishpur', 'সোনাডাঙ্গা', 'খালিশপুর'],
+};
+
+// A division's capital is often written for the whole division ("Nabiganj, Sylhet" is in Habiganj):
+// then a known upazila of another district in that division names the real district.
+const DIVISIONS: Record<string, string[]> = {
+  Dhaka: ['Gazipur', 'Narayanganj', 'Narsingdi', 'Manikganj', 'Munshiganj', 'Kishoreganj', 'Tangail', 'Faridpur', 'Gopalganj', 'Madaripur', 'Rajbari', 'Shariatpur'],
+  Chattogram: ["Cox's Bazar", 'Cumilla', 'Brahmanbaria', 'Chandpur', 'Feni', 'Noakhali', 'Lakshmipur', 'Bandarban', 'Khagrachari', 'Rangamati'],
+  Sylhet: ['Habiganj', 'Moulvibazar', 'Sunamganj'],
+  Mymensingh: ['Netrokona', 'Jamalpur', 'Sherpur'],
+  Rajshahi: ['Bogura', 'Chapai Nawabganj', 'Joypurhat', 'Naogaon', 'Natore', 'Pabna', 'Sirajganj'],
+  Khulna: ['Bagerhat', 'Chuadanga', 'Jashore', 'Jhenaidah', 'Kushtia', 'Magura', 'Meherpur', 'Narail', 'Satkhira'],
 };
 
 // Text after a place name that makes it a road or a bus, not where the customer lives.
@@ -241,10 +252,17 @@ export const detectDistrict = (address: string | null | undefined): string | nul
   //    (addresses end with the district: "Gabtoli, Bogura").
   const named = findHits(tokens, PATTERNS.names);
   const pool = named.some((h) => h.exact) ? named.filter((h) => h.exact) : named;
-  if (pool.length) return pool.reduce((a, b) => (b.at >= a.at ? b : a)).district;
+  const areas = findHits(tokens, PATTERNS.areas);
+  if (pool.length) {
+    const last = pool.reduce((a, b) => (b.at >= a.at ? b : a)).district;
+    const inDivision = DIVISIONS[last] ?? [];
+    const sub = areas.filter((h) => inDivision.includes(h.district));
+    // only when no other district of the division is written out
+    if (sub.length && !pool.some((h) => inDivision.includes(h.district))) return sub[sub.length - 1].district;
+    return last;
+  }
 
   // 2. Otherwise a known area or upazila ("South Banasree", "Sonargaon").
-  const areas = findHits(tokens, PATTERNS.areas);
   if (areas.length) return areas.reduce((a, b) => (b.at >= a.at ? b : a)).district;
   return null;
 };

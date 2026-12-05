@@ -56,6 +56,13 @@ const cases: Array<[string, string | null]> = [
   ['সিলেট বিশ্বনাথ নামাকাদি মৎস্য আড়ত, সুনামগঞ্জ রোড', 'Sylhet'],
   ['Mymensingh Road, Banglamotor, Dhaka', 'Dhaka'],
   ['House 5, Chittagong road, Siddhirganj', 'Narayanganj'],
+  // a division's capital written for the whole division
+  ['Begompur, Nabiganj, Sylhet', 'Habiganj'],
+  ['Tongi, Dhaka', 'Gazipur'],
+  ['Sonargaon, Dhaka', 'Narayanganj'],
+  ['Mirpur 10, Dhaka', 'Dhaka'],
+  ['Ranaping, Gopalganj, Sylhet', 'Sylhet'],
+  ['রুপসদী উত্তর বাজার, সেলিম সাহেবের মাদ্রাসা Bancarampur ', 'Brahmanbaria'],
   // area or upazila only
   ['South Banasree', 'Dhaka'],
   ['south bansree', 'Dhaka'],
