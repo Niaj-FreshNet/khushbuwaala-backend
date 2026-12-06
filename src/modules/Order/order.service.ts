@@ -66,14 +66,27 @@ const getAllOrders = async (queryParams: Record<string, unknown>, user?: AuthUse
   const where: Prisma.OrderWhereInput = { ...prismaQuery.where };
 
   if (searchTerm) {
-    const s = String(searchTerm);
+    const s = String(searchTerm).trim().replace(/^#/, '');
     const orList = Array.isArray(where.OR) ? where.OR : [];
+    // a phone typed with +880, a missing leading 0, spaces or dashes still finds the order
+    let digits = s.replace(/\D/g, '');
+    if (digits.startsWith('880')) digits = digits.slice(3);
+    const phoneKeys = digits.length >= 4 ? [...new Set([digits, digits.replace(/^0+/, '')])].filter((d) => d.length >= 4) : [];
+    // "rahim uddin" finds "Md Rahim Uddin": every typed word must be in the name
+    const words = s.split(/\s+/).filter(Boolean);
+    const asNumber = /^\d+$/.test(s) ? Number(s) : null;
     where.OR = [
       ...orList,
       { invoice: { contains: s, mode: "insensitive" } },
       { name: { contains: s, mode: "insensitive" } },
+      ...(words.length > 1 ? [{ AND: words.map((w) => ({ name: { contains: w, mode: "insensitive" as const } })) }] : []),
       { email: { contains: s, mode: "insensitive" } },
       { phone: { contains: s, mode: "insensitive" } },
+      ...phoneKeys.map((d) => ({ phone: { contains: d } })),
+      { address: { contains: s, mode: "insensitive" } },
+      { additionalNotes: { contains: s, mode: "insensitive" } },
+      { trackingCode: { contains: s, mode: "insensitive" } },
+      ...(asNumber !== null && Number.isSafeInteger(asNumber) ? [{ consignmentId: asNumber }] : []),
       { method: { contains: s, mode: "insensitive" } },
     ];
   }

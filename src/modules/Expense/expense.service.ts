@@ -116,11 +116,18 @@ const getAllExpenses = async (queryParams: Record<string, unknown>, ownerId?: st
   // Fuzzy Search
   if (searchTerm && searchTerm.trim()) {
     const s = searchTerm.trim();
+    const words = s.split(/\s+/).filter(Boolean);
+    const asAmount = /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
     where.OR = [
       { ref: s.replace(/^#/, '') }, // the expense number
       { title: { contains: s, mode: 'insensitive' } },
       { description: { contains: s, mode: 'insensitive' } },
       { reference: { contains: s, mode: 'insensitive' } },
+      { category: { contains: s, mode: 'insensitive' } },
+      { method: { contains: s, mode: 'insensitive' } },
+      // several words: each one may be in the title or the description ("courier box sheet")
+      ...(words.length > 1 ? [{ AND: words.map((w) => ({ OR: [{ title: { contains: w, mode: 'insensitive' as const } }, { description: { contains: w, mode: 'insensitive' as const } }] })) }] : []),
+      ...(asAmount !== null ? [{ amount: asAmount }] : []),
       {
         expenseBy: {
           name: { contains: s, mode: 'insensitive' },
