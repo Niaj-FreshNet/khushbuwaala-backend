@@ -476,11 +476,19 @@ const getAllSales = async (queryParams: Record<string, unknown>, user?: AuthUser
   }
 
   if (searchTerm && searchTerm.trim()) {
-    const s = searchTerm.trim();
+    const s = searchTerm.trim().replace(/^#/, '');
+    // any phone format: 017…, 17…, +88017…
+    let digits = s.replace(/D/g, '');
+    if (digits.startsWith('880')) digits = digits.slice(3);
+    const phoneKeys = digits.length >= 4 ? [...new Set([digits, digits.replace(/^0+/, '')])].filter((d) => d.length >= 4) : [];
+    const words = s.split(/s+/).filter(Boolean);
     where.OR = [
       { invoice: { contains: s, mode: 'insensitive' } },
       { name: { contains: s, mode: 'insensitive' } },
+      ...(words.length > 1 ? [{ AND: words.map((w) => ({ name: { contains: w, mode: 'insensitive' as const } })) }] : []),
       { phone: { contains: s, mode: 'insensitive' } },
+      ...phoneKeys.map((d) => ({ phone: { contains: d } })),
+      { additionalNotes: { contains: s, mode: 'insensitive' } },
       { address: { contains: s, mode: 'insensitive' } },
       {
         salesman: {
