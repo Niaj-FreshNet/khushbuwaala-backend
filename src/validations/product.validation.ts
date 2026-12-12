@@ -67,6 +67,7 @@ const createProductZodSchema = z.object({
 
   categoryId: z.string().min(1, 'Category ID is required'),
   published: z.boolean().optional().default(false),
+  showStockPublicly: z.boolean().optional(),
 
   stock: z.number()
     .min(PRODUCT_VALIDATION.MIN_STOCK, `Stock cannot be negative`)
@@ -120,6 +121,8 @@ const updateProductZodSchema = z.object({
       return val;
     }, z.boolean())
     .optional(),
+
+  showStockPublicly: z.boolean().optional(),
 
   // imagesToKeep: z.array(z.string().url()).optional(),
   imagesToKeep: z.preprocess((val) => {

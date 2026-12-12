@@ -396,7 +396,7 @@ const overlap = (a: string[], b: string[]): number => a.filter((x) => b.includes
 /** Products that smell alike: shared notes and families, then similar strength and wearer. */
 export const similarDocs = (allDocs: DiscoveryDoc[], target: DiscoveryDoc, limit = 8): DiscoveryDoc[] =>
   allDocs
-    .filter((d) => d.id !== target.id && d.inStock)
+    .filter((d) => d.id !== target.id)
     .map((d) => {
       const shared = overlap(d.notes, target.notes) * 2 + overlap(d.mainFamilies, target.mainFamilies) * 4 + overlap(d.families, target.families);
       const sameWearer = !d.genderCode || !target.genderCode || d.genderCode === target.genderCode || d.genderCode === 'UNISEX' || target.genderCode === 'UNISEX';
@@ -408,6 +408,7 @@ export const similarDocs = (allDocs: DiscoveryDoc[], target: DiscoveryDoc, limit
       return { d, score: shared > 0 && sameWearer ? score : 0 };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || b.d.salesCount - a.d.salesCount)
+    // pre-order perfumes only after everything that ships today
+    .sort((a, b) => Number(b.d.inStock) - Number(a.d.inStock) || b.score - a.score || b.d.salesCount - a.d.salesCount)
     .slice(0, limit)
     .map((x) => x.d);

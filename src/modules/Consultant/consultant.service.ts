@@ -9,6 +9,7 @@ import { prisma } from '../../../prisma/client';
 import AppError from '../../errors/AppError';
 import type { AuthUser } from '../../types';
 import { dhakaDayStart } from '../../utils/dhakaTime';
+import { availabilityOf } from '../../utils/availability';
 import { dhakaYmd } from '../Ai/ai.pure';
 import { anthropic } from '../Ai/ai.chat.service';
 import { chatModel, costUsd } from '../Ai/ai.chat.pure';
@@ -102,6 +103,7 @@ export const catalogue = async (preview: boolean) => {
         name: true,
         primaryImage: true,
         stock: true,
+        showStockPublicly: true,
         salesCount: true,
         scentProfile: true,
         bn: { select: { name: true } },
@@ -131,7 +133,7 @@ export const catalogue = async (preview: boolean) => {
       performance: approved ? f.performance : null,
       sizes,
       minPrice: sizes.length ? Math.min(...sizes.map((s) => s.price)) : 0,
-      inStock: (p.stock ?? 0) > 0,
+      inStock: availabilityOf(p).inStock,
       salesCount: p.salesCount ?? 0,
     });
   }
@@ -149,6 +151,7 @@ const card = (p: CatalogItem, reasons: Reason[] = []) => ({
   minPrice: p.minPrice,
   sizes: p.sizes,
   inStock: p.inStock,
+  isPreOrder: !p.inStock,
   verified: p.verified,
   inspiredBy: p.kind === 'INSPIRED' ? p.inspiredBy : null,
   family: { key: p.family, ...FAMILIES[p.family] },

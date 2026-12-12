@@ -444,6 +444,18 @@ const quickUpdateCell = catchAsync(async (req, res) => {
   });
 });
 
+// Show stock to customers: on/off for several products
+const bulkSetStockVisibility = catchAsync(async (req, res) => {
+  const result = await ProductServices.bulkSetStockVisibility(req.body?.productIds, req.body?.showStockPublicly);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: `Show stock to customers is now ${result.showStockPublicly ? 'on' : 'off'} for ${result.updated} product(s)`,
+    data: result,
+  });
+});
+
 const generateGoogleShoppingFeed = catchAsync(async (req, res) => {
   const xmlFeed = await ProductServices.generateGoogleShoppingFeed();
 
@@ -477,5 +489,6 @@ export const ProductController = {
   setVariantPackagingCost,
   receiveStockPurchase,
   quickUpdateCell,
+  bulkSetStockVisibility,
   generateGoogleShoppingFeed,
 };

@@ -225,9 +225,13 @@ model Product {
   variants      ProductVariant[]
   comboVariants ComboVariant[]
 
-  supplier  String?
-  stock     Float      @default(0)
-  stocklogs StockLog[]
+  supplier          String?
+  stock             Float      @default(0)
+  // Does this product's stock matter to customers? Off: the shop always shows it as available.
+  // On: at 0 or below the shop takes it as a pre-order (utils/availability.ts). The real stock is
+  // kept either way.
+  showStockPublicly Boolean    @default(false)
+  stocklogs         StockLog[]
 
   discounts  Discount[]
   Review     Review[]
@@ -431,6 +435,9 @@ model CartItem {
 
   status CartItemStatus @default(IN_CART)
 
+  // Set by the backend when the order is placed (utils/availability.ts): this line ships later
+  isPreOrder Boolean @default(false)
+
   product Product?        @relation(fields: [productId], references: [id])
   variant ProductVariant? @relation(fields: [variantId], references: [id])
   user    User?           @relation(fields: [userId], references: [id])
@@ -568,7 +575,7 @@ model Blog {
   slug            String   @unique
 
   category     String? // BLOG_CATEGORIES id in blog.pure.ts (GUIDE, ATTAR, OCCASION, INSPIRED, CARE)
-  productSlugs String[] @default([]) // products shown as cards in the post (missing on old posts)
+  productSlugs String[]    @default([]) // products shown as cards in the post (missing on old posts)
   publishedAt  DateTime? // first time it went public (old posts: missing, createdAt is used)
   bn           BlogBangla? // Bangla version, shown at /bn/blog/<slug> when it has a title and body
 

@@ -15,6 +15,7 @@ import { asAddress } from '../../types/records';
 import { generateInvoice } from '../../helpers/generateInvoice';
 import { FinanceServices, snapshotOrderCosts, summaryShareOf } from '../Finance/finance.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit } from '../../utils/orderStock';
+import { preOrderProductIds } from '../../utils/availability';
 import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
 import { isEnumValue } from '../../utils/enumValue';
 import type { AuthUser } from '../../types';
@@ -327,6 +328,11 @@ const createSale = async (
         },
       });
 
+      // Lines that ship later (a sale already handed over cannot be a pre-order)
+      const onPreOrder = ['DELIVERED', 'COMPLETED'].includes(requestedStatus)
+        ? new Set<string>()
+        : await preOrderProductIds(tx, cartItems.map((ci) => ci.productId));
+
       // Attach the cart items to the order with the final qty/price (create them in direct mode)
       await Promise.all(
         cartItems.map((item) => {
@@ -337,6 +343,7 @@ const createSale = async (
             price: Number(item.price),
             originalPrice: Number(item.originalPrice),
             discount: Number(item.discount),
+            isPreOrder: onPreOrder.has(item.productId),
           };
           if (!item.id) {
             return tx.cartItem.create({
@@ -860,6 +867,9 @@ const updateSale = async (orderId: string, payload: UpdateSalePayload, user: Aut
         }
 
         const safeProductIds: string[] = [];
+        // only for lines added or switched to another product; a line already sold keeps its mark
+        const handedOver = ['DELIVERED', 'COMPLETED'].includes(String(newStatus ?? existing.status));
+        const onPreOrder = handedOver ? new Set<string>() : await preOrderProductIds(tx, incomingItems.map((i) => i.productId));
 
         await Promise.all(
           incomingItems.map(async (item) => {
@@ -877,11 +887,16 @@ const updateSale = async (orderId: string, payload: UpdateSalePayload, user: Aut
             };
 
             if (item.id && !item.id.toString().startsWith('temp_')) {
-              const belongs = existingItems.some((ei) => ei.id === item.id);
-              if (belongs) {
+              const before = existingItems.find((ei) => ei.id === item.id);
+              if (before) {
                 return tx.cartItem.update({
                   where: { id: item.id },
-                  data: itemPayload,
+                  data: {
+                    ...itemPayload,
+                    ...(itemPayload.productId && itemPayload.productId !== before.productId
+                      ? { isPreOrder: onPreOrder.has(itemPayload.productId) }
+                      : {}),
+                  },
                 });
               }
             }
@@ -890,6 +905,7 @@ const updateSale = async (orderId: string, payload: UpdateSalePayload, user: Aut
             return tx.cartItem.create({
               data: {
                 ...itemPayload,
+                isPreOrder: onPreOrder.has(itemPayload.productId),
                 productId: itemPayload.productId,
                 orderId: existing.id,
               },

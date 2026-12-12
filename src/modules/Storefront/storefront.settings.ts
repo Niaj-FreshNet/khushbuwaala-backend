@@ -26,7 +26,15 @@ export type HomeRow = {
   enabled: boolean;
 };
 
+/** What the shop says on a pre-order (a product whose stock is shown to customers and is at 0 or below). */
+export type PreOrderSettings = {
+  leadText: { en: string; bn: string };
+  /** Days until a pre-order ships at the latest: the date Google's listing needs. */
+  leadDays: number;
+};
+
 export type StorefrontSettings = {
+  preOrder: PreOrderSettings;
   notices: string[];
   hero: HeroSlide[];
   homeRows: HomeRow[];
@@ -34,6 +42,7 @@ export type StorefrontSettings = {
 
 // The storefront as it was before this screen existed.
 export const DEFAULT_SETTINGS: StorefrontSettings = {
+  preOrder: { leadText: { en: 'Ships in 3-7 days', bn: '৩-৭ দিনের মধ্যে পাঠানো হবে' }, leadDays: 7 },
   notices: ['Free shipping on orders over ৳1000', 'Premium Quality, Authentic Products', 'Cash on Delivery Available'],
   hero: [
     { image: '/hero1desktop11.webp', mobileImage: '/hero1mobile11.webp', alt: 'Khushbuwaala perfume oils', buttonText: 'Shop Now', link: '/shop' },
@@ -49,7 +58,7 @@ export const DEFAULT_SETTINGS: StorefrontSettings = {
   ],
 };
 
-export const LIMITS = { notices: 6, noticeLength: 90, hero: 6, homeRows: 8, title: 50, label: 40, alt: 140, query: 240 } as const;
+export const LIMITS = { notices: 6, noticeLength: 90, hero: 6, homeRows: 8, title: 50, label: 40, alt: 140, query: 240, leadText: 60, leadDays: 90 } as const;
 
 /** Hosts a banner picture may come from (the storefront only loads images from these). */
 const IMAGE_HOSTS = ['res.cloudinary.com'];
@@ -104,6 +113,24 @@ export const rowQuery = (value: unknown): string | null => {
     parts.push(`${key}=${encodeURIComponent(val).replace(/%2C/gi, ',')}`);
   }
   return parts.length ? parts.join('&') : null;
+};
+
+/** Pre-order wording as sent by the admin; an empty text falls back to the default wording. */
+const cleanPreOrder = (value: unknown, problems: string[]): PreOrderSettings => {
+  const fallback = DEFAULT_SETTINGS.preOrder;
+  if (value === undefined || value === null) return fallback;
+  const raw = record(value);
+  const lead = record(raw.leadText);
+  const days = raw.leadDays === undefined || raw.leadDays === null || raw.leadDays === '' ? fallback.leadDays : Number(raw.leadDays);
+  const daysOk = Number.isInteger(days) && days >= 1 && days <= LIMITS.leadDays;
+  if (!daysOk) problems.push(`Pre-order: the number of days must be a whole number from 1 to ${LIMITS.leadDays}.`);
+  return {
+    leadText: {
+      en: text(lead.en, LIMITS.leadText) || fallback.leadText.en,
+      bn: text(lead.bn, LIMITS.leadText) || fallback.leadText.bn,
+    },
+    leadDays: daysOk ? days : fallback.leadDays,
+  };
 };
 
 export type CleanResult = { settings: StorefrontSettings; problems: string[] };
@@ -161,7 +188,9 @@ export const cleanSettings = (input: unknown): CleanResult => {
     homeRows.push({ title, query, href, linkLabel: text(r.linkLabel, LIMITS.label) || 'See all', enabled: r.enabled !== false });
   });
 
-  return { settings: { notices, hero, homeRows }, problems };
+  const preOrder = cleanPreOrder(raw.preOrder, problems);
+
+  return { settings: { preOrder, notices, hero, homeRows }, problems };
 };
 
 /** Stored settings with defaults for anything missing or emptied, so the shop never shows a blank bar or hero. */
@@ -169,6 +198,7 @@ export const withDefaults = (stored: unknown): StorefrontSettings => {
   const { settings } = cleanSettings(stored);
   const raw = record(stored);
   return {
+    preOrder: settings.preOrder,
     notices: Array.isArray(raw.notices) ? settings.notices : DEFAULT_SETTINGS.notices,
     hero: settings.hero.length ? settings.hero : DEFAULT_SETTINGS.hero,
     homeRows: Array.isArray(raw.homeRows) && settings.homeRows.length ? settings.homeRows : DEFAULT_SETTINGS.homeRows,

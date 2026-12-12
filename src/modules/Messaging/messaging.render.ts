@@ -163,7 +163,7 @@ ${p.unsubscribeUrl ? `<div style="margin-top:10px"><a href="${esc(p.unsubscribeU
 
 // ── Order blocks for emails ─────────────────────────────────────────────────────────────────
 
-export type Line = { name: string; size?: string; qty: number; price: number; image?: string };
+export type Line = { name: string; size?: string; qty: number; price: number; image?: string; preOrder?: boolean };
 const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
 
 export const itemsTableHtml = (lines: Line[]) =>
@@ -172,7 +172,7 @@ export const itemsTableHtml = (lines: Line[]) =>
         .map(
           (l) => `<tr>
 <td style="padding:10px 0;border-bottom:1px solid #f0ebe0;width:56px;vertical-align:top">${l.image && safeUrl(l.image) ? `<img src="${esc(l.image)}" alt="" width="48" height="48" style="border-radius:6px;object-fit:cover;border:1px solid #eee">` : ''}</td>
-<td style="padding:10px 8px;border-bottom:1px solid #f0ebe0;vertical-align:top;font-size:14px"><strong>${esc(l.name)}</strong>${l.size ? `<br><span style="color:#7b8794;font-size:12px">${esc(l.size)}</span>` : ''}<br><span style="color:#7b8794;font-size:12px">${l.qty} × ${tk(l.price)}</span></td>
+<td style="padding:10px 8px;border-bottom:1px solid #f0ebe0;vertical-align:top;font-size:14px"><strong>${esc(l.name)}</strong>${l.size ? `<br><span style="color:#7b8794;font-size:12px">${esc(l.size)}</span>` : ''}${l.preOrder ? '<br><span style="color:#b45309;font-size:12px;font-weight:700">Pre-order</span>' : ''}<br><span style="color:#7b8794;font-size:12px">${l.qty} × ${tk(l.price)}</span></td>
 <td style="padding:10px 0;border-bottom:1px solid #f0ebe0;vertical-align:top;text-align:right;font-size:14px;white-space:nowrap"><strong>${tk(l.qty * l.price)}</strong></td></tr>`
         )
         .join('')}</table>`

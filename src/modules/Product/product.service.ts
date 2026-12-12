@@ -33,6 +33,8 @@ import { resolveProductImages } from '../../utils/productImages';
 import type { DiscountRow, ProductRow } from '../../types/records';
 import type { Prisma } from '@prisma/client';
 import { cleanBrand, toDiscoveryDoc, toProfile } from '../Discovery/normalize';
+import { availabilityOf, preOrderShipDate } from '../../utils/availability';
+import { StorefrontServices } from '../Storefront/storefront.service';
 
 // Create Product
 export const createProduct = async (payload: IProduct, isSuperAdmin = false): Promise<IProductDetailResponse> => {
@@ -88,6 +90,7 @@ export const createProduct = async (payload: IProduct, isSuperAdmin = false): Pr
         published: payload.published,
         supplier: payload.supplier,
         stock: payload.stock,
+        showStockPublicly: payload.showStockPublicly === true,
         variants: {
           create: payload.variants.map(v => ({
             sku: v.sku,
@@ -295,6 +298,11 @@ const getProduct = async (
 
   const formattedProduct = formatProductAdminDetailResponse(product, isSuperAdmin);
   if (!isStaff) formattedProduct.supplier = null;
+  else {
+    // the editor: the switch, and the real stock
+    formattedProduct.showStockPublicly = product.showStockPublicly === true;
+    formattedProduct.inStock = product.stock > 0;
+  }
 
   return {
     ...formattedProduct,
@@ -427,6 +435,7 @@ export const updateProduct = async (
           ...(payload.stock !== undefined && { stock: payload.stock }),
           ...(payload.categoryId && { categoryId: payload.categoryId }),
           ...(typeof payload.published === 'boolean' && { published: payload.published }),
+          ...(typeof payload.showStockPublicly === 'boolean' && { showStockPublicly: payload.showStockPublicly }),
         },
       });
 
@@ -1074,7 +1083,7 @@ export const formatProductListingResponse = (product: ProductRow): IProductListi
     minPrice: prices.length ? Math.min(...prices) : 0,
     maxPrice: prices.length ? Math.max(...prices) : 0,
     totalStock: product.stock,
-    inStock: product.stock > 0,
+    ...availabilityOf(product),
 
     averageRating,
     reviewCount,
@@ -1091,6 +1100,9 @@ const formatProductAdminListingResponse = (product: ProductRow, isSuperAdmin = f
 
   return {
     ...base,
+    // Staff work with the real stock; the shop's wording (availability / isPreOrder) comes along for information
+    inStock: product.stock > 0,
+    showStockPublicly: product.showStockPublicly === true,
     supplier: product.supplier || null,
     brand: product.brand || null,
     categoryId: product.categoryId,
@@ -1118,7 +1130,7 @@ const formatProductSearchResponse = (product: ProductRow): IProductSearchRespons
     categoryName: product.category?.categoryName,
     minPrice: prices.length ? Math.min(...prices) : 0,
     maxPrice: prices.length ? Math.max(...prices) : 0,
-    inStock: product.stock > 0,
+    ...availabilityOf(product),
     averageRating,
     reviewCount,
     discount: pickBestDiscount(product.discounts),
@@ -1160,7 +1172,7 @@ const formatProductDetailResponse = (product: ProductRow): IProductDetailRespons
     minPrice: prices.length ? Math.min(...prices) : 0,
     maxPrice: prices.length ? Math.max(...prices) : 0,
     totalStock: product.stock,
-    inStock: product.stock > 0,
+    ...availabilityOf(product),
 
     averageRating,
     reviewCount,
@@ -1250,7 +1262,7 @@ const formatProductAdminDetailResponse = (product: ProductRow, isSuperAdmin = fa
     minPrice: prices.length ? Math.min(...prices) : 0,
     maxPrice: prices.length ? Math.max(...prices) : 0,
     totalStock: product.stock,
-    inStock: product.stock > 0,
+    ...availabilityOf(product),
 
     averageRating,
     reviewCount,
@@ -1363,7 +1375,7 @@ export interface IQuickCellUpdatePayload {
   value: string | number | boolean | null;
 }
 
-const ALLOWED_PRODUCT_FIELDS = ['name', 'published', 'categoryId', 'supplier', 'stock', 'brand'] as const;
+const ALLOWED_PRODUCT_FIELDS = ['name', 'published', 'categoryId', 'supplier', 'stock', 'brand', 'showStockPublicly'] as const;
 const ALLOWED_VARIANT_FIELDS = [
   'price', 'compareAtPrice', 'costPrice', 'stock', 'published', 'sku', 'size', 'unit',
   'lowStockAlert', 'barcode', 'gtin', 'mpn', 'weightGrams',
@@ -1396,6 +1408,9 @@ const quickUpdateCell = async (payload: IQuickCellUpdatePayload, isSuperAdmin = 
       data.slug = slugify(cleanName, { lower: true, strict: true });
     } else if (field === 'published') {
       data.published = Boolean(value);
+    } else if (field === 'showStockPublicly') {
+      if (typeof value !== 'boolean') throw new AppError(400, 'Show stock to customers must be on or off.');
+      data.showStockPublicly = value;
     } else if (field === 'stock') {
       data.stock = Number(value);
     } else if (field === 'categoryId') {
@@ -1423,6 +1438,7 @@ const quickUpdateCell = async (payload: IQuickCellUpdatePayload, isSuperAdmin = 
         slug: true,
         published: true,
         stock: true,
+        showStockPublicly: true,
         supplier: true,
         categoryId: true,
         minPrice: true,
@@ -1529,6 +1545,17 @@ const quickUpdateCell = async (payload: IQuickCellUpdatePayload, isSuperAdmin = 
   throw new AppError(400, 'Invalid entity type. Expected PRODUCT or VARIANT.');
 };
 
+/** Turn "Show stock to customers" on or off for several products at once. Stock itself is not touched. */
+const bulkSetStockVisibility = async (productIds: unknown, showStockPublicly: unknown) => {
+  if (typeof showStockPublicly !== 'boolean') throw new AppError(400, 'Choose on or off.');
+  const ids = Array.isArray(productIds)
+    ? [...new Set(productIds.filter((id): id is string => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)))]
+    : [];
+  if (!ids.length) throw new AppError(400, 'Select at least one product.');
+  if (ids.length > 1000) throw new AppError(400, 'Select at most 1000 products at a time.');
+  const { count } = await prisma.product.updateMany({ where: { id: { in: ids } }, data: { showStockPublicly } });
+  return { updated: count, showStockPublicly };
+};
 
 const escapeXml = (value: unknown): string => {
   return String(value ?? "")
@@ -1562,7 +1589,22 @@ export const feedBrand = (brand: string | null | undefined, categoryName: string
   return cleanBrand(brand) ?? own;
 };
 
+/**
+ * A product's availability for Google / Meta. A pre-order is sent as "preorder" with the date it ships
+ * (Google refuses it without one), and the product page says PreOrder too: the two must match.
+ */
+export const feedAvailability = (
+  product: { showStockPublicly?: boolean | null; stock?: number | null },
+  leadDays: number,
+  now: Date = new Date()
+): { availability: string; availabilityDate: string | null } =>
+  availabilityOf(product).isPreOrder
+    ? { availability: "preorder", availabilityDate: preOrderShipDate(leadDays, now) }
+    : { availability: "in_stock", availabilityDate: null };
+
 const generateGoogleShoppingFeed = async (): Promise<string> => {
+  const { settings } = await StorefrontServices.getSettings();
+  const leadDays = settings.preOrder.leadDays;
   const products = await prisma.product.findMany({
     where: { published: true },
     include: {
@@ -1600,7 +1642,7 @@ const generateGoogleShoppingFeed = async (): Promise<string> => {
     link: string,
     imageLink: string,
     price: string,
-    availability: string,
+    availability: { availability: string; availabilityDate: string | null },
     brand: string,
     category: string,
     gender: string,
@@ -1619,8 +1661,13 @@ const generateGoogleShoppingFeed = async (): Promise<string> => {
     )}</g:condition>\n`;
 
     xml += `      <g:availability>${escapeXml(
-      availability
+      availability.availability
     )}</g:availability>\n`;
+    if (availability.availabilityDate) {
+      xml += `      <g:availability_date>${escapeXml(
+        availability.availabilityDate
+      )}</g:availability_date>\n`;
+    }
 
     xml += `      <g:price>${escapeXml(price)}</g:price>\n`;
     xml += `      <g:brand>${escapeXml(brand)}</g:brand>\n`;
@@ -1674,6 +1721,9 @@ const generateGoogleShoppingFeed = async (): Promise<string> => {
 
     const productVideos = product.videos || [];
 
+    // Stock is kept per product, so every size has the same availability
+    const availability = feedAvailability(product, leadDays);
+
     if (product.variants && product.variants.length > 0) {
       for (const variant of product.variants) {
         // Skip unpublished variants
@@ -1692,11 +1742,6 @@ const generateGoogleShoppingFeed = async (): Promise<string> => {
         ].filter(Boolean).slice(0, 10);
 
         const variantUrl = `${domain}/product/${product.slug}?variant=${variant.id}`;
-
-        const availability =
-          variant.stock > 0 || product.stock > 0
-            ? "in_stock"
-            : "out_of_stock";
 
         const priceStr = `${variant.price.toFixed(2)} BDT`;
 
@@ -1738,8 +1783,13 @@ const generateGoogleShoppingFeed = async (): Promise<string> => {
 
         // Availability
         xml += `      <g:availability>${escapeXml(
-          availability
+          availability.availability
         )}</g:availability>\n`;
+        if (availability.availabilityDate) {
+          xml += `      <g:availability_date>${escapeXml(
+            availability.availabilityDate
+          )}</g:availability_date>\n`;
+        }
 
         // Price
         xml += `      <g:price>${escapeXml(
@@ -1803,9 +1853,6 @@ const generateGoogleShoppingFeed = async (): Promise<string> => {
       }
     } else {
       // Products without variants
-      const availability =
-        product.stock > 0 ? "in_stock" : "out_of_stock";
-
       const link = `${domain}/product/${product.slug}`;
 
       const price = `${product.minPrice.toFixed(2)} BDT`;
@@ -1859,5 +1906,6 @@ export const ProductServices = {
   getStockLogs,
   upsertVariantPackagingCost,
   quickUpdateCell,
+  bulkSetStockVisibility,
   generateGoogleShoppingFeed,
 };

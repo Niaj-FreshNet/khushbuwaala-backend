@@ -12,6 +12,7 @@ import {
   TIMES,
   TaxonomyEntry,
 } from './taxonomy';
+import { availabilityOf } from '../../utils/availability';
 import { asciiDigits, foldBangla } from './bangla';
 import { BnTable, FAMILIES_BN, GENDERS_BN, LONGEVITY_BN, NOTES_BN, OCCASIONS_BN, PROJECTION_BN, SEASONS_BN, TIMES_BN } from './taxonomy.bn';
 
@@ -116,6 +117,7 @@ export type DiscoveryDoc = {
   prices: number[];
   minPrice: number;
   maxPrice: number;
+  /** false = pre-order (utils/availability.ts): still listed and orderable, after the in-stock ones */
   inStock: boolean;
   onSale: boolean;
   salesCount: number;
@@ -203,7 +205,7 @@ export const toDiscoveryDoc = (product: ProductRow, now: number = Date.now()): D
     prices,
     minPrice: prices.length ? Math.min(...prices) : 0,
     maxPrice: prices.length ? Math.max(...prices) : 0,
-    inStock: (product.stock ?? 0) > 0,
+    inStock: availabilityOf(product).inStock,
     onSale: (product.discounts ?? []).some((d) => discountIsLive(d, now)),
     salesCount: product.salesCount ?? 0,
     createdAt: new Date(product.createdAt).getTime(),

@@ -95,6 +95,13 @@ router.patch(
   ProductController.quickUpdateCell
 );
 
+// "Show stock to customers" on/off for several products at once
+router.patch(
+  '/bulk-stock-visibility',
+  auth('ADMIN', 'SUPER_ADMIN'),
+  ProductController.bulkSetStockVisibility
+);
+
 router.get('/google-shopping-feed.xml', ProductController.generateGoogleShoppingFeed);
 
 export const ProductRoutes = router;

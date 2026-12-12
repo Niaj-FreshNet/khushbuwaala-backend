@@ -6,6 +6,7 @@ import { PrismaQueryBuilder } from '../../builder/QueryBuilder';
 import { OrderSource, OrderStatus, Prisma, SaleType, type OrderItemCost } from '@prisma/client';
 import { undoExchange } from '../Sales/exchange.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit, cancelAbandonedCheckout } from '../../utils/orderStock';
+import { preOrderProductIds } from '../../utils/availability';
 import { priceWebsiteOrder } from './orderPricing';
 import { generateInvoice } from '../../helpers/generateInvoice';
 import { DiscountServices } from '../Discount/discount.service';
@@ -409,6 +410,10 @@ const createOrderWithCartItems = async (payload: {
         await cancelAbandonedCheckout(tx, failedId as string);
       }
 
+      // Lines that ship later. Read here: after a retried checkout gave its stock back, and before
+      // this order takes its own. No order is ever refused for stock; it may go below zero.
+      const onPreOrder = await preOrderProductIds(tx, cartItems.map((ci) => ci.productId));
+
       const invoice = await generateInvoice();
 
       // Ensure productIds array contains only valid strings
@@ -485,6 +490,7 @@ const createOrderWithCartItems = async (payload: {
               price: Number(item.price),
               originalPrice: Number(item.originalPrice),
               discount: Number(item.discount),
+              isPreOrder: onPreOrder.has(item.productId),
             },
           })
         )
@@ -720,6 +726,8 @@ const updateOrder = async (orderId: string, payload: UpdateOrderPayload, user: A
 
         // 2. Process incoming items (Update existing real IDs, Create new temp/missing ones)
         const safeProductIds: string[] = [];
+        // only for lines added or switched to another product; a line already ordered keeps its mark
+        const onPreOrder = await preOrderProductIds(tx, incomingItems.map((i) => i.productId));
 
         await Promise.all(
           incomingItems.map(async (item) => {
@@ -752,7 +760,14 @@ const updateOrder = async (orderId: string, payload: UpdateOrderPayload, user: A
                   : itemPayload.price; // another size: the old list price says nothing about it
                 return tx.cartItem.update({
                   where: { id: item.id },
-                  data: { ...itemPayload, originalPrice: listPrice, discount: Math.max(0, listPrice - itemPayload.price) },
+                  data: {
+                    ...itemPayload,
+                    originalPrice: listPrice,
+                    discount: Math.max(0, listPrice - itemPayload.price),
+                    ...(itemPayload.productId && itemPayload.productId !== before.productId
+                      ? { isPreOrder: onPreOrder.has(itemPayload.productId) }
+                      : {}),
+                  },
                 });
               }
             }
@@ -764,6 +779,7 @@ const updateOrder = async (orderId: string, payload: UpdateOrderPayload, user: A
                 ...itemPayload,
                 originalPrice: itemPayload.price,
                 discount: 0,
+                isPreOrder: onPreOrder.has(itemPayload.productId),
                 productId: itemPayload.productId,
                 orderId: existing.id,
               },
@@ -899,6 +915,7 @@ const getMyOrders = async (userId: string, queryParams: Record<string, unknown>)
             id: true,
             quantity: true,
             price: true,
+            isPreOrder: true,
             product: { select: { id: true, name: true, primaryImage: true } },
             variant: { select: { id: true, size: true, unit: true } },
           },

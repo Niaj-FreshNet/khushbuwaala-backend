@@ -1,6 +1,7 @@
 import { CostCategory } from "@prisma/client";
 import type { DiscountRow, VariantRow } from '../../types/records';
 import type { ProductProfile } from '../Discovery/normalize';
+import type { Availability } from '../../utils/availability';
 
 export interface IProductVariant {
   id?: string; // existing variant id (edit); omitted for new variants
@@ -66,6 +67,8 @@ export interface IProduct {
 
   supplier: string;
   stock: number;
+  /** customers see this product's stock: at 0 it becomes a pre-order (utils/availability.ts) */
+  showStockPublicly?: boolean;
   variants: IProductVariant[];
 }
 
@@ -109,6 +112,7 @@ export interface IUpdateProduct {
   newImages?: string[];
 
   stock?: number;
+  showStockPublicly?: boolean;
   variants?: IProductVariant[];
 }
 
@@ -234,6 +238,10 @@ interface IProductCore {
   maxPrice: number;
   totalStock: number;
   inStock: boolean;
+  availability: Availability;
+  isPreOrder: boolean;
+  /** staff responses only */
+  showStockPublicly?: boolean;
 
   averageRating: number;
   reviewCount: number;
@@ -262,6 +270,8 @@ export interface IProductSearchResponse {
   minPrice: number;
   maxPrice: number;
   inStock: boolean;
+  availability: Availability;
+  isPreOrder: boolean;
   averageRating: number;
   reviewCount: number;
   discount?: IDiscountLight;

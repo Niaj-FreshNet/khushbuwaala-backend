@@ -107,6 +107,8 @@ const suggest = async (q: string | undefined) => {
       families: p.families,
       familiesBn: p.familiesBn,
       inStock: p.inStock,
+      availability: p.availability,
+      isPreOrder: p.isPreOrder,
     })),
     filters: suggestFilters(idx.docs, q),
     total: result.meta.total,

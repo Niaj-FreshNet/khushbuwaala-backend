@@ -308,6 +308,7 @@ const orderLines = (o: FullOrder): Line[] =>
     qty: i.quantity || 1,
     price: Number(i.price) || 0,
     image: i.product?.primaryImage || '',
+    preOrder: i.isPreOrder === true,
   }));
 
 const methodLabel = (m?: string | null) => {
@@ -334,7 +335,7 @@ export const orderVars = (o: FullOrder, s: MessagingSettings) => {
     invoice: inv,
     order_total: tk(o.amount),
     order_date: dhakaDate(o.orderTime),
-    items: lines.map((l) => `${l.name}${l.size ? ` ${l.size}` : ''} × ${l.qty}`).join(', '),
+    items: lines.map((l) => `${l.name}${l.size ? ` ${l.size}` : ''} × ${l.qty}${l.preOrder ? ' (pre-order)' : ''}`).join(', '),
     item_count: String(lines.reduce((n, l) => n + l.qty, 0)),
     payment_method: methodLabel(o.method),
     payment_status: o.isPaid ? 'Paid' : 'Due',

@@ -104,6 +104,7 @@ export type CatalogItem = {
   performance: { longevity: string; projection: string; sillage: string } | null;
   sizes: CatalogSize[];
   minPrice: number;
+  /** false = pre-order: can be ordered, ships later (utils/availability.ts) */
   inStock: boolean;
   salesCount: number;
 };
@@ -156,7 +157,7 @@ export const catalogLine = (p: CatalogItem) =>
     `  notes: top ${p.notes.top.join(', ') || '-'}; heart ${p.notes.middle.join(', ') || '-'}; base ${p.notes.base.join(', ') || '-'}`,
     `  sweet ${p.character.sweetness}/5, fresh ${p.character.freshness}/5, strength ${p.character.intensity}/5 | seasons ${p.seasons.join(', ') || '-'} | time ${p.time} | occasions ${p.occasions.join(', ') || '-'}`,
     `  ${p.performance ? `tested on our oil: lasting ${p.performance.longevity}, projection ${p.performance.projection}, sillage ${p.performance.sillage}` : 'lasting/projection: not tested by the shop yet (do not claim)'}`,
-    `  sizes: ${p.sizes.map(sizeText).join(', ') || '-'}${p.inStock ? '' : ' | OUT OF STOCK'}`,
+    `  sizes: ${p.sizes.map(sizeText).join(', ') || '-'}${p.inStock ? '' : ' | PRE-ORDER (can be ordered now, ships a few days later: say so)'}`,
   ].join('\n');
 
 // ---------------------------------------------------------------- quiz
@@ -208,18 +209,19 @@ export const lovesMatch = (loves: string, inspiredBy: string | null, name: strin
 
 /**
  * Fixed matching rules (no AI): how well one product fits the answers. Higher is better; a product
- * that breaks a hard wish (wrong gender, a disliked main family, over budget, out of stock) gets -1.
+ * that breaks a hard wish (wrong gender, a disliked main family, over budget) gets -1. A pre-order can
+ * still be suggested, but an equally good perfume that ships today comes first.
  */
 export const scoreItem = (p: CatalogItem, a: QuizAnswers): Scored => {
   const reasons: Reason[] = [];
   const out = { item: p, score: -1, reasons };
-  if (!p.inStock || p.sizes.length === 0) return out;
+  if (p.sizes.length === 0) return out;
   if (a.gender === 'MALE' && p.gender === 'FEMALE') return out;
   if (a.gender === 'FEMALE' && p.gender === 'MALE') return out;
   if (a.dislikes.includes(p.family)) return out;
   if (a.budget !== null && p.minPrice > a.budget) return out;
 
-  let score = 10;
+  let score = p.inStock ? 10 : 5;
   if (a.loves && lovesMatch(a.loves, p.inspiredBy, p.name)) {
     score += 60;
     reasons.push({ en: `Inspired by ${p.inspiredBy ?? p.name}, the one you love`, bn: `আপনার পছন্দের ${p.inspiredBy ?? p.name} থেকে অনুপ্রাণিত` });

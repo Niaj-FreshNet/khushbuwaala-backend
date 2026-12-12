@@ -99,13 +99,14 @@ test('"a perfume I love" matches the inspiration by words', () => {
   assert.equal(lovesMatch('', 'Rasasi Hawas Ice', 'Hawas Ice'), false);
 });
 
-test('hard wishes rule a product out: gender, disliked family, budget, stock', () => {
+test('hard wishes rule a product out: gender, disliked family, budget; a pre-order is only ranked lower', () => {
   const q = (o: object) => quizInput.parse(o);
   assert.equal(scoreItem(rose, q({ gender: 'MALE' })).score, -1);
   assert.equal(scoreItem(hawas, q({ gender: 'FEMALE' })).score, -1);
   assert.equal(scoreItem(oud, q({ dislikes: ['oud'] })).score, -1);
   assert.equal(scoreItem(hawas, q({ budget: 200 })).score, -1);
-  assert.equal(scoreItem({ ...hawas, inStock: false }, q({})).score, -1);
+  const preOrder = scoreItem({ ...hawas, inStock: false }, q({})).score;
+  assert.ok(preOrder >= 0 && preOrder < scoreItem(hawas, q({})).score);
   assert.ok(scoreItem(aqua, q({ gender: 'MALE' })).score >= 0, 'unisex fits a man');
 });
 
