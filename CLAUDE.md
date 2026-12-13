@@ -12,6 +12,7 @@ True cost = average liquid cost x size + packaging lines.
 
 ## Security rules (keep these)
 - `costPrice` is only returned/editable for SUPER_ADMIN. Services take `isSuperAdmin`; controllers compute it from `req.user.role`.
+- `middlewares/hideCost.ts` removes `costPrice` and `unitCost` from every JSON reply unless `req.user` is SUPER_ADMIN, so a route that must show cost needs `auth(...)`. A cost under any other key is not covered: gate it in the service.
 - `quickUpdateCell` rejects `costPrice` edits from non-super-admins (403) before updating.
 - `updateProduct` keeps existing variant cost (by SKU) unless the caller is SUPER_ADMIN.
 - Public endpoints (`get-product-by-slug`, best sellers) must never include `costPrice`.

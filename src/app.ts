@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import router from './routes/routes';
 import globalErrorHandler from './middlewares/globalErrorHandler';
 import NotFound from './middlewares/NotFound';
+import hideCost from './middlewares/hideCost';
 import path from 'path';
 import cookieParser from 'cookie-parser';
 
@@ -71,6 +72,9 @@ app.use(
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static('public'));
+
+// Cost prices leave the API only for the Super Admin (must stay before the routes)
+app.use(hideCost);
 
 // 3️⃣ Routes
 app.use('/api', router);
