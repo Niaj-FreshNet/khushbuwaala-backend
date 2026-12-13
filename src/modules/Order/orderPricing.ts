@@ -23,6 +23,21 @@ const isActive = (d: { startDate: Date | null; endDate: Date | null }, now: Date
 const applyDiscount = (price: number, d: { type: string; value: number }) =>
   d.type === 'percentage' ? price * (1 - d.value / 100) : Math.max(0, price - d.value);
 
+type AutoSale = { code?: string | null; scope: string; type: string; value: number; productId: string | null; variantId: string | null; startDate: Date | null; endDate: Date | null };
+
+/** A size's price before rounding, with the sale that applies by itself (no code): exact size first, else product-wide. */
+const withAutoSale = (variant: { id: string; productId: string; price: number }, discounts: AutoSale[], now: Date) => {
+  const auto =
+    discounts.find((d) => !d.code && isActive(d, now) && d.scope === 'VARIANT' && d.variantId === variant.id) ||
+    discounts.find((d) => !d.code && isActive(d, now) && d.scope === 'PRODUCT' && d.productId === variant.productId);
+  const list = Number(variant.price) || 0;
+  return auto ? applyDiscount(list, auto) : list;
+};
+
+/** What a customer pays for one unit today (whole taka), the same rule as a website order. */
+export const salePrice = (variant: { id: string; productId: string; price: number }, discounts: AutoSale[], now: Date) =>
+  Math.max(0, Math.round(withAutoSale(variant, discounts, now)));
+
 export const priceWebsiteOrder = async (lines: Line[], couponCode?: string | null, district?: string | null) => {
   if (!lines.length) throw new AppError(httpStatus.BAD_REQUEST, 'Your cart is empty.');
   const code = couponCode ? String(couponCode).trim().toUpperCase() : null;
@@ -50,7 +65,6 @@ export const computeWebsitePricing = (lines: Line[], data: PricingData, code: st
   if (!lines.length) throw new AppError(httpStatus.BAD_REQUEST, 'Your cart is empty.');
   const { variants, products, discounts } = data;
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const active = discounts.filter((d) => isActive(d, now));
   const coupon = code ? discounts.find((d) => (d.code || '').toUpperCase() === code) : undefined;
   const couponUsable = !!coupon && isActive(coupon, now) && !(coupon.maxUsage && coupon.usedCount >= coupon.maxUsage);
 
@@ -70,11 +84,7 @@ export const computeWebsitePricing = (lines: Line[], data: PricingData, code: st
     const qty = Math.max(1, Math.floor(Number(l.quantity) || 1));
     const listPrice = Number(variant.price) || 0;
 
-    // Automatic sale (no code): exact size first, else product-wide
-    const auto =
-      active.find((d) => !d.code && d.scope === 'VARIANT' && d.variantId === variant.id) ||
-      active.find((d) => !d.code && d.scope === 'PRODUCT' && d.productId === product.id);
-    let unit = auto ? applyDiscount(listPrice, auto) : listPrice;
+    let unit = withAutoSale(variant, discounts, now);
 
     // Coupon that targets this product/size
     if (couponUsable && coupon && (coupon.scope === 'PRODUCT' || coupon.scope === 'VARIANT')) {

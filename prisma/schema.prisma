@@ -1406,6 +1406,10 @@ model ConsultantChat {
   messageCount Int      @default(0)
   costUsd      Float    @default(0)
   page         String? // where the chat was opened (product slug, shop, home)
+  openedPicks  String[] // recommended products whose page was opened from the guide
+  cartPicks    String[] // recommended products put in the cart from the guide
+  orderIds     String[] // website orders this visitor placed within 14 days after the chat
+  orderPicks   String[] // recommended products that were in those orders
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

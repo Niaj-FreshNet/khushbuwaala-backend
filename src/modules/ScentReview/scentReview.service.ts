@@ -5,6 +5,7 @@ import { prisma } from '../../../prisma/client';
 import AppError from '../../errors/AppError';
 import type { AuthUser } from '../../types';
 import { DiscoveryServices } from '../Discovery/discovery.service';
+import { forgetCatalogue } from '../Consultant/consultant.catalogue';
 import { canMove, checkDecision, productFields, REVIEW_STATUSES, scentProfile, type ReviewStatus } from './scentReview.pure';
 import { ACCORDS, FAMILIES, OCCASIONS, SCALES, SEASONS, TIMES } from './scentReview.vocab';
 
@@ -107,7 +108,9 @@ const update = async (id: string, body: Record<string, unknown>, user: AuthUser)
   }
   if (!what.length) return review;
   data.history = withEntry(review.history, user.name, what.join(', '));
-  return prisma.scentReview.update({ where: { id }, data });
+  const saved = await prisma.scentReview.update({ where: { id }, data });
+  forgetCatalogue();
+  return saved;
 };
 
 const approve = async (id: string, body: Record<string, unknown>, user: AuthUser) => {
@@ -138,6 +141,7 @@ const approve = async (id: string, body: Record<string, unknown>, user: AuthUser
     throw e;
   }
   DiscoveryServices.invalidate();
+  forgetCatalogue();
   return prisma.scentReview.update({
     where: { id },
     data: {
@@ -168,6 +172,7 @@ const undo = async (id: string, user: AuthUser) => {
     },
   });
   DiscoveryServices.invalidate();
+  forgetCatalogue();
   return prisma.scentReview.update({
     where: { id },
     data: { before: null, approvedBy: null, approvedAt: null, history: withEntry(review.history, user.name, 'approval undone (old values back)') },

@@ -2,9 +2,9 @@
 // matching rules, the catalogue the AI reads, and the checks on what the AI answers. No network, no
 // database (tested in tests/consultant.test.ts).
 //
-// Rule number one: the consultant talks about our products only from checked data. Live, it sees only
-// products whose scent review the owner approved (Product.scentProfile). In preview (staff testing) it may
-// also see the research proposals still waiting for approval, marked UNVERIFIED.
+// Rule number one: the consultant talks about our products only from our own records. What the owner approved
+// (Product.scentProfile) always wins; a product still waiting in Scent Review is used from its draft or
+// research, marked as such (owner's decision, 2026-12-14); one he rejected is left out.
 import { z } from 'zod';
 import { ACCORDS, FAMILIES, OCCASIONS, SEASONS, type AccordKey, type FamilyKey, type OccasionKey, type SeasonKey } from '../ScentReview/scentReview.vocab';
 
@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS: ConsultantSettings = {
   guestNudgeAfter: 3,
   guestDailyMessages: 12,
   userDailyMessages: 40,
-  dailyUsd: 2,
+  dailyUsd: 5,
   facts: '',
 };
 
@@ -81,17 +81,22 @@ export const settingsPatch = z
 
 // ---------------------------------------------------------------- the catalogue
 
-export type CatalogSize = { size: number; unit: string; price: number };
+/** `price` is what the customer pays today; `was` is the list price while a sale runs */
+export type CatalogSize = { id: string; size: number; unit: string; price: number; was: number | null; isDefault: boolean };
+export type Confidence = 'APPROVED' | 'HIGH' | 'MEDIUM' | 'LOW';
 export type CatalogItem = {
   id: string;
   slug: string;
   name: string;
   nameBn: string | null;
   image: string;
-  /** approved by the owner (false = research proposal, preview only) */
+  /** approved by the owner (false = his draft or our research, still to be checked by nose) */
   verified: boolean;
+  confidence: Confidence;
   kind: string;
   inspiredBy: string | null;
+  /** false = our best guess of the original, never to be stated as a fact */
+  inspiredBySure: boolean;
   family: FamilyKey;
   accords: { key: AccordKey; strength: number }[];
   notes: { top: string[]; middle: string[]; base: string[] };
@@ -109,6 +114,9 @@ export type CatalogItem = {
   salesCount: number;
 };
 
+/** A gift set or package: no scent record of its own, only what is in it. */
+export type GiftSet = Pick<CatalogItem, 'id' | 'slug' | 'name' | 'nameBn' | 'image' | 'sizes' | 'minPrice' | 'inStock' | 'salesCount'> & { about: string };
+
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const has = <T extends object>(o: T, k: unknown): k is keyof T => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const strings = (v: unknown, max = 12) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').slice(0, max) : []);
@@ -118,6 +126,13 @@ const scale = (v: unknown) => (Number.isInteger(v) && (v as number) >= 1 && (v a
  * A scent record (an approved `scentProfile`, or a review's proposal in preview) as catalogue fields.
  * Anything unknown is dropped; no family = not usable (null).
  */
+const originalName = (v: unknown) => {
+  const name = typeof v === 'string' ? v.trim() : '';
+  // research writes a question mark behind an original it is not sure of
+  const clean = name.replace(/\s*\?+\s*$/, '').trim();
+  return { inspiredBy: clean || null, inspiredBySure: !!clean && clean === name };
+};
+
 export const scentFields = (raw: unknown) => {
   if (!isObj(raw) || !has(FAMILIES, raw.family)) return null;
   const accords = (Array.isArray(raw.accords) ? raw.accords : [])
@@ -130,7 +145,7 @@ export const scentFields = (raw: unknown) => {
   const perf = isObj(raw.performance) ? raw.performance : null;
   return {
     kind: typeof identity.kind === 'string' ? identity.kind : 'OTHER',
-    inspiredBy: typeof identity.inspiredBy === 'string' && identity.inspiredBy.trim() ? identity.inspiredBy.trim() : null,
+    ...originalName(identity.inspiredBy),
     family: raw.family as FamilyKey,
     accords,
     notes: { top: strings(notes.top), middle: strings(notes.middle), base: strings(notes.base) },
@@ -146,19 +161,86 @@ export const scentFields = (raw: unknown) => {
   };
 };
 
-const sizeText = (s: CatalogSize) => `${s.size}${s.unit === 'gm' ? 'g' : s.unit} ৳${Math.round(s.price)}`;
+type ReviewRow = { status: string; confidence: string; proposal: unknown; draft: unknown };
+type ProductRow = { scentProfile: unknown; longevity: string | null; projection: string | null; sillage: string | null };
 
-/** One catalogue line per product for the AI (cached in the system prompt). */
+/**
+ * Which scent record the guide uses for a product: the approved one, else the owner's draft, else the
+ * research. A rejected review hides the product; "needs work" counts as thin research.
+ */
+export const chooseScent = (product: ProductRow, review: ReviewRow | undefined) => {
+  const approved = scentFields(product.scentProfile);
+  if (approved) {
+    // the profile only says that our oil was tested; the result itself is in the product's own fields
+    const tested = isObj(product.scentProfile) && product.scentProfile.performanceTested === true && product.longevity && product.projection && product.sillage;
+    return {
+      ...approved,
+      verified: true,
+      confidence: 'APPROVED' as Confidence,
+      performance: tested ? { longevity: product.longevity!, projection: product.projection!, sillage: product.sillage! } : null,
+    };
+  }
+  if (!review || review.status === 'REJECTED') return null;
+  const f = scentFields(review.draft) ?? scentFields(review.proposal);
+  if (!f) return null;
+  const confidence: Confidence = review.status !== 'NEEDS_WORK' && (review.confidence === 'HIGH' || review.confidence === 'MEDIUM') ? review.confidence : 'LOW';
+  return { ...f, verified: false, confidence, performance: null };
+};
+
+/** Sizes worth telling the AI about (a litre is a wholesale question). */
+const MAX_TOLD_SIZE = 100;
+const unitText = (u: string) => (u.toLowerCase() === 'gm' ? 'g' : u.toLowerCase());
+const sizesText = (sizes: CatalogSize[]) => {
+  const small = sizes.filter((x) => x.size <= MAX_TOLD_SIZE);
+  return (small.length ? small : sizes.slice(0, 3))
+    .map((x) => `${unitText(x.unit) === 'package' ? 'set' : `${x.size}${unitText(x.unit)}`} ৳${x.price}${x.was ? ` (on sale, was ৳${x.was})` : ''}`)
+    .join(', ');
+};
+const PRE_ORDER_NOTE = 'PRE-ORDER (can be ordered now, ships a few days later: say so)';
+const MARK: Record<Confidence, string> = { APPROVED: '[CHECKED]', HIGH: '[NOTES]', MEDIUM: '[NOTES]', LOW: '[ROUGH NOTES]' };
+const words = (code: string) => code.toLowerCase().replace(/_/g, ' ');
+
+/** One catalogue entry per product for the AI (cached in the system prompt). */
 export const catalogLine = (p: CatalogItem) =>
   [
-    `- slug=${p.slug} | ${p.name}${p.nameBn ? ` (${p.nameBn})` : ''}${p.verified ? '' : ' [UNVERIFIED: research, not yet checked by the owner]'}`,
-    `  ${p.kind === 'INSPIRED' && p.inspiredBy ? `inspired by ${p.inspiredBy}` : p.kind.toLowerCase()} | for ${p.gender.toLowerCase()} | family ${FAMILIES[p.family].en}`,
-    `  accords: ${p.accords.slice(0, 6).map((a) => `${ACCORDS[a.key].en} ${a.strength}`).join(', ') || '-'}`,
-    `  notes: top ${p.notes.top.join(', ') || '-'}; heart ${p.notes.middle.join(', ') || '-'}; base ${p.notes.base.join(', ') || '-'}`,
-    `  sweet ${p.character.sweetness}/5, fresh ${p.character.freshness}/5, strength ${p.character.intensity}/5 | seasons ${p.seasons.join(', ') || '-'} | time ${p.time} | occasions ${p.occasions.join(', ') || '-'}`,
-    `  ${p.performance ? `tested on our oil: lasting ${p.performance.longevity}, projection ${p.performance.projection}, sillage ${p.performance.sillage}` : 'lasting/projection: not tested by the shop yet (do not claim)'}`,
-    `  sizes: ${p.sizes.map(sizeText).join(', ') || '-'}${p.inStock ? '' : ' | PRE-ORDER (can be ordered now, ships a few days later: say so)'}`,
+    `- ${p.slug} | ${p.name}${p.nameBn ? ` (${p.nameBn})` : ''} ${MARK[p.confidence]}`,
+    `  ${p.kind === 'INSPIRED' && p.inspiredBy ? (p.inspiredBySure ? `inspired by ${p.inspiredBy}` : `maybe in the style of ${p.inspiredBy} (not sure: do not state it)`) : p.kind.toLowerCase()} | for ${p.gender === 'UNISEX' ? 'everyone' : p.gender === 'MALE' ? 'men' : 'women'} | ${FAMILIES[p.family].en}: ${p.accords.slice(0, 6).map((a) => `${ACCORDS[a.key].en} ${a.strength}`).join(', ') || '-'}`,
+    `  notes: ${[p.notes.top.join(', '), p.notes.middle.join(', '), p.notes.base.join(', ')].map((n) => n || '-').join(' / ')}`,
+    `  sweet ${p.character.sweetness} fresh ${p.character.freshness} strong ${p.character.intensity} | ${p.seasons.join(', ') || '-'} | ${p.time} | ${p.occasions.join(', ') || '-'}${p.performance ? ` | tested by the shop: lasting ${words(p.performance.longevity)}, projection ${words(p.performance.projection)}, trail ${words(p.performance.sillage)}` : ''}`,
+    `  ${sizesText(p.sizes) || 'no size on sale'}${p.inStock ? '' : ` | ${PRE_ORDER_NOTE}`}`,
   ].join('\n');
+
+export const giftLine = (g: GiftSet) =>
+  `- ${g.slug} | ${g.name.trim()}${g.nameBn ? ` (${g.nameBn})` : ''} | ${sizesText(g.sizes)}${g.inStock ? '' : ` | ${PRE_ORDER_NOTE}`} | ${g.about}`;
+
+/** A product description as one plain line. */
+export const plainText = (html: string | null | undefined, max: number) =>
+  (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * The catalogue text is kept in the AI's prompt cache, and any change to it costs a full re-read. So the
+ * text stays as it was, and products that changed since (an approval, a price, the stock) follow in a short
+ * list that replaces their entries. After many changes, or half a day, a fresh text is made.
+ */
+export type CatalogBase = { at: number; lines: Map<string, string> };
+const BASE_MAX_AGE = 12 * 3600_000;
+const BASE_MAX_CHANGES = 12;
+export const catalogParts = (base: CatalogBase | null, now: Map<string, string>, at: number): { base: CatalogBase; changes: string } => {
+  const fresh = { base: { at, lines: now }, changes: '' };
+  if (!base || at - base.at > BASE_MAX_AGE) return fresh;
+  const changed = [...now].filter(([slug, line]) => base.lines.get(slug) !== line).map(([, line]) => line);
+  const gone = [...base.lines.keys()].filter((slug) => !now.has(slug));
+  if (changed.length + gone.length > BASE_MAX_CHANGES) return fresh;
+  return {
+    base,
+    changes: [
+      changed.length ? `NEWEST ENTRIES (they replace any catalogue entry with the same slug)\n${changed.join('\n')}` : '',
+      gone.length ? `NO LONGER OFFERED (never recommend): ${gone.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+  };
+};
 
 // ---------------------------------------------------------------- quiz
 
@@ -223,8 +305,9 @@ export const scoreItem = (p: CatalogItem, a: QuizAnswers): Scored => {
 
   let score = p.inStock ? 10 : 5;
   if (a.loves && lovesMatch(a.loves, p.inspiredBy, p.name)) {
-    score += 60;
-    reasons.push({ en: `Inspired by ${p.inspiredBy ?? p.name}, the one you love`, bn: `আপনার পছন্দের ${p.inspiredBy ?? p.name} থেকে অনুপ্রাণিত` });
+    score += p.inspiredBySure || !p.inspiredBy ? 60 : 30;
+    if (p.inspiredBy && p.inspiredBySure) reasons.push({ en: `Inspired by ${p.inspiredBy}, the one you love`, bn: `আপনার পছন্দের ${p.inspiredBy} থেকে অনুপ্রাণিত` });
+    else reasons.push({ en: 'Close to the one you love', bn: 'আপনার পছন্দেরটির কাছাকাছি' });
   }
 
   // families the product leans on (main family counts most), against the likes
@@ -272,7 +355,7 @@ export const scoreItem = (p: CatalogItem, a: QuizAnswers): Scored => {
   if (a.level === 'new' && p.character.intensity >= 5) score -= 6;
   // a little weight for what sells and for checked data
   score += Math.min(6, Math.log2(1 + p.salesCount));
-  if (p.verified) score += 2;
+  score += { APPROVED: 3, HIGH: 2, MEDIUM: 0, LOW: -3 }[p.confidence];
 
   out.score = Math.round(score * 10) / 10;
   return out;
@@ -323,7 +406,8 @@ export const quizText = (a: QuizAnswers) =>
 export const CHAT_LIMITS = {
   maxText: 800,
   historyMessages: 12,
-  maxTokens: 1500,
+  /** thinking counts too */
+  maxTokens: 4000,
   /** most product cards one answer may show */
   maxPicks: 4,
 } as const;
@@ -341,8 +425,17 @@ export const chatInput = z
     /** the product page the chat was opened from */
     product: z.string().trim().max(120).optional(),
     page: z.string().trim().max(120).optional(),
+    /** what is in their cart now, so the guide can advise on it */
+    cart: z.object({ slugs: z.array(z.string().trim().max(120)).max(20), total: z.number().min(0).max(10_000_000) }).strict().optional(),
   })
   .strict();
+
+/** What a visitor did with a recommendation (for the owner's "did it sell" figures). */
+export const trackInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('open'), visitorId, chatId: objectId, slug: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal('cart'), visitorId, chatId: objectId, slug: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal('order'), visitorId, orderId: objectId }).strict(),
+]);
 
 export const feedbackInput = z
   .object({
@@ -363,28 +456,46 @@ export const gate = (s: ConsultantSettings, signedIn: boolean, answersToday: num
   return { allowed: true, mustSignIn: false, nudge };
 };
 
+const CONTROL = /^\s*\**(PICKS|BLOGS|ASK)\**\s*:\**\s*(.*)$/i;
+
 /**
- * Splits the AI's answer into the words for the visitor and the PICKS / BLOGS lines. Only slugs that
+ * Splits the AI's answer into the words for the visitor and the PICKS / BLOGS / ASK lines. Only slugs that
  * are really in the catalogue (or the blog list) are kept: a made-up product can never be shown.
  */
 export const parseAnswer = (raw: string, knownProducts: Set<string>, knownBlogs: Set<string>) => {
-  const lines = raw.split('\n');
   const picks: string[] = [];
   const blogs: string[] = [];
+  const asks: string[] = [];
   const keep: string[] = [];
-  for (const line of lines) {
-    const m = line.match(/^\s*(PICKS|BLOGS)\s*:\s*(.*)$/i);
+  for (const line of raw.split('\n')) {
+    const m = line.match(CONTROL);
     if (!m) {
       keep.push(line);
       continue;
     }
-    const slugs = m[2].split(/[,\s]+/).map((s) => s.trim().replace(/^slug=/, '')).filter(Boolean);
-    const list = m[1].toUpperCase() === 'PICKS' ? picks : blogs;
-    const known = m[1].toUpperCase() === 'PICKS' ? knownProducts : knownBlogs;
-    for (const s of slugs) if (known.has(s) && !list.includes(s)) list.push(s);
+    const what = m[1].toUpperCase();
+    if (what === 'ASK') {
+      for (const a of m[2].split('|').map((x) => x.replace(/^["'“\s]+|["'”\s]+$/g, ''))) if (a && a.length <= 60 && !asks.includes(a)) asks.push(a);
+      continue;
+    }
+    const list = what === 'PICKS' ? picks : blogs;
+    const known = what === 'PICKS' ? knownProducts : knownBlogs;
+    const slugs = m[2].split(/[,\s]+/).map((x) => x.trim().replace(/^slug=/, '')).filter(Boolean);
+    for (const x of slugs) if (known.has(x) && !list.includes(x)) list.push(x);
   }
   const text = keep.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { text, picks: picks.slice(0, CHAT_LIMITS.maxPicks), blogs: blogs.slice(0, 2) };
+  return { text, picks: picks.slice(0, CHAT_LIMITS.maxPicks), blogs: blogs.slice(0, 2), asks: asks.slice(0, 3) };
+};
+
+/** The part of a half-written answer the visitor may already see (never a PICKS / BLOGS / ASK line). */
+export const visibleSoFar = (raw: string) => {
+  const lines = raw.split('\n');
+  const stop = lines.findIndex((line) => CONTROL.test(line));
+  if (stop >= 0) return lines.slice(0, stop).join('\n').trimEnd();
+  // the last line may still turn into one of those
+  const last = lines[lines.length - 1].trim().replace(/\*/g, '').toUpperCase();
+  const maybe = last === '' || ['PICKS:', 'BLOGS:', 'ASK:'].some((w) => w.startsWith(last.replace(/\s+/g, '')));
+  return (maybe ? lines.slice(0, -1) : lines).join('\n').trimEnd();
 };
 
 /** Bangladeshi mobile numbers and emails become placeholders before saving or sending to the AI. */

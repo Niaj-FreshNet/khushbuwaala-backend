@@ -23,6 +23,7 @@ test('only priced models are used, the daily cap stays in range, and cost counts
   assert.deepEqual([undefined, 'abc', '0', '100', '5'].map(chatDailyUsd), [3, 3, 3, 3, 5]);
   // 1000 in x $2 + 2000 cache write x $2.5 + 10000 cache read x $0.1 + 500 out x $10, per million
   assert.equal(costUsd('claude-sonnet-5-5', { input_tokens: 1000, cache_creation_input_tokens: 2000, cache_read_input_tokens: 10000, output_tokens: 500 }), 0.013);
+  assert.equal(costUsd('claude-opus-5-5', { input_tokens: 0, cache_creation_input_tokens: 10000, cache_creation: { ephemeral_1h_input_tokens: 10000 }, output_tokens: 0 }), 0.08, 'kept for an hour: twice the input price');
   assert.equal(costUsd('unknown', { input_tokens: 1_000_000, output_tokens: 0 }), 2);
 });
 

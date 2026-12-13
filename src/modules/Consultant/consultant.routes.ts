@@ -19,11 +19,19 @@ router.post(
   auth('OPTIONAL'),
   catchAsync(async (req: Request, res: Response) => ok(res, await ConsultantServices.quiz(req))),
 );
+// Many phones in Bangladesh share one address, so the short limit is generous; the day's limit stops a script
+// from using up the whole AI budget.
+const chatLimits = [
+  rateLimit({ name: 'consultant-chat', max: 40, windowMs: 10 * MIN, message: 'Too many messages. Please wait a few minutes.' }),
+  rateLimit({ name: 'consultant-chat-day', max: 150, windowMs: 24 * 60 * MIN, message: 'Too many messages today. Please come back tomorrow, or message us on WhatsApp.' }),
+];
+router.post('/chat', ...chatLimits, auth('OPTIONAL'), catchAsync(async (req: Request, res: Response) => ok(res, await ConsultantServices.chat(req))));
+router.post('/chat/stream', ...chatLimits, auth('OPTIONAL'), catchAsync(async (req: Request, res: Response) => ConsultantServices.chatStream(req, res)));
 router.post(
-  '/chat',
-  rateLimit({ name: 'consultant-chat', max: 25, windowMs: 10 * MIN, message: 'Too many messages. Please wait a few minutes.' }),
+  '/track',
+  rateLimit({ name: 'consultant-track', max: 60, windowMs: 10 * MIN }),
   auth('OPTIONAL'),
-  catchAsync(async (req: Request, res: Response) => ok(res, await ConsultantServices.chat(req))),
+  catchAsync(async (req: Request, res: Response) => ok(res, await ConsultantServices.track(req))),
 );
 router.get('/mine', auth('OPTIONAL'), catchAsync(async (req: Request, res: Response) => ok(res, await ConsultantServices.mine(req))));
 router.post(

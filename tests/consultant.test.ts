@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   catalogLine,
+  catalogParts,
+  chooseScent,
   cleanSettings,
   gate,
   lovesMatch,
@@ -13,8 +15,10 @@ import {
   rankPicks,
   scentFields,
   scoreItem,
+  visibleSoFar,
   type CatalogItem,
 } from '../src/modules/Consultant/consultant.pure';
+import { mainText, visitorContext } from '../src/modules/Consultant/consultant.prompt';
 import { bookingInput, bookingProblems, canMove, cleanHomeSettings, openSlots, slotStart } from '../src/modules/HomeVisit/homeVisit.pure';
 
 const item = (over: Partial<CatalogItem>): CatalogItem => ({
@@ -24,8 +28,10 @@ const item = (over: Partial<CatalogItem>): CatalogItem => ({
   nameBn: null,
   image: '',
   verified: true,
+  confidence: 'APPROVED',
   kind: 'INSPIRED',
   inspiredBy: null,
+  inspiredBySure: false,
   family: 'fresh',
   accords: [],
   notes: { top: [], middle: [], base: [] },
@@ -35,7 +41,7 @@ const item = (over: Partial<CatalogItem>): CatalogItem => ({
   occasions: ['everyday'],
   gender: 'UNISEX',
   performance: null,
-  sizes: [{ size: 3, unit: 'ml', price: 250 }],
+  sizes: [{ id: 'v3', size: 3, unit: 'ML', price: 250, was: null, isDefault: true }],
   minPrice: 250,
   inStock: true,
   salesCount: 0,
@@ -46,6 +52,7 @@ const hawas = item({
   slug: 'hawas-ice',
   name: 'Hawas Ice',
   inspiredBy: 'Rasasi Hawas Ice (2022)',
+  inspiredBySure: true,
   family: 'fresh',
   gender: 'MALE',
   accords: [
@@ -85,11 +92,68 @@ test('scent fields read both an approved profile and a review proposal, and drop
   assert.equal(scentFields(null), null);
 });
 
-test('catalogue lines mark unverified research and never claim untested lasting time', () => {
-  const line = catalogLine({ ...hawas, verified: false });
-  assert.match(line, /UNVERIFIED/);
-  assert.match(line, /not tested by the shop yet/);
-  assert.match(catalogLine({ ...oud, performance: { longevity: 'LONG_LASTING', projection: 'STRONG', sillage: 'HEAVY' } }), /tested on our oil/);
+test('catalogue lines mark how sure we are, never claim untested lasting time or an unsure original', () => {
+  const line = catalogLine({ ...hawas, verified: false, confidence: 'LOW', inspiredBySure: false });
+  assert.match(line, /\[ROUGH NOTES\]/);
+  assert.match(line, /not sure: do not state it/);
+  assert.doesNotMatch(line, /lasting/);
+  assert.match(catalogLine(hawas), /\[CHECKED\]\n {2}inspired by Rasasi/);
+  assert.match(catalogLine({ ...oud, performance: { longevity: 'LONG_LASTING', projection: 'STRONG', sillage: 'HEAVY' } }), /tested by the shop: lasting long lasting/);
+  const sale = catalogLine({ ...hawas, sizes: [{ id: 'a', size: 6, unit: 'ML', price: 400, was: 500, isDefault: true }, { id: 'b', size: 1000, unit: 'ML', price: 28000, was: null, isDefault: false }] });
+  assert.match(sale, /6ml ৳400 \(on sale, was ৳500\)/);
+  assert.doesNotMatch(sale, /1000ml/, 'wholesale sizes are left out');
+});
+
+const proposal = { identity: { kind: 'INSPIRED', inspiredBy: 'Midnight Fantasy (2006)?' }, family: 'sweet', accords: [{ key: 'sweet', strength: 90 }] };
+const noScent = { scentProfile: null, longevity: 'LONG_LASTING', projection: 'STRONG', sillage: 'HEAVY' };
+
+test('the guide uses approved data first, then the draft, then the research; a rejected product is left out', () => {
+  const review = (o: object) => ({ status: 'PENDING', confidence: 'HIGH', proposal, draft: null, ...o });
+  const research = chooseScent(noScent, review({}));
+  assert.equal(research?.family, 'sweet');
+  assert.equal(research?.verified, false);
+  assert.equal(research?.confidence, 'HIGH');
+  assert.equal(research?.inspiredBy, 'Midnight Fantasy (2006)');
+  assert.equal(research?.inspiredBySure, false, 'a question mark in the research means not sure');
+  assert.equal(research?.performance, null, 'old lasting values were never tested');
+  assert.equal(chooseScent(noScent, review({ draft: { ...proposal, family: 'oud' } }))?.family, 'oud');
+  assert.equal(chooseScent(noScent, review({ draft: { family: 'nonsense' } }))?.family, 'sweet', 'a broken draft falls back to the research');
+  assert.equal(chooseScent(noScent, review({ status: 'NEEDS_WORK' }))?.confidence, 'LOW');
+  assert.equal(chooseScent(noScent, review({ status: 'REJECTED' })), null);
+  assert.equal(chooseScent(noScent, undefined), null);
+  const approved = { ...noScent, scentProfile: { kind: 'LOCAL', family: 'floral', accords: [], performanceTested: false } };
+  assert.equal(chooseScent(approved, review({ status: 'APPROVED' }))?.family, 'floral');
+  assert.equal(chooseScent(approved, undefined)?.performance, null);
+  const tested = { ...noScent, scentProfile: { kind: 'LOCAL', family: 'floral', accords: [], performanceTested: true } };
+  assert.equal(chooseScent(tested, undefined)?.performance?.longevity, 'LONG_LASTING');
+});
+
+test('a change is told to the AI at once without making the long cached text new', () => {
+  const lines = (o: Record<string, string>) => new Map(Object.entries(o));
+  const first = catalogParts(null, lines({ a: 'A1', b: 'B1' }), 0);
+  assert.equal(first.changes, '');
+  const second = catalogParts(first.base, lines({ a: 'A2', c: 'C1' }), 1000);
+  assert.equal(second.base, first.base, 'the long text stays');
+  assert.match(second.changes, /A2\nC1/);
+  assert.match(second.changes, /NO LONGER OFFERED[^\n]*: b/);
+  assert.equal(catalogParts(first.base, lines({ a: 'A1', b: 'B1' }), 1000).changes, '');
+  assert.notEqual(catalogParts(first.base, lines({ a: 'A1', b: 'B1' }), 13 * 3600_000).base, first.base, 'made new after half a day');
+  const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`n${i}`, 'x']));
+  const rebuilt = catalogParts(first.base, lines({ a: 'A1', b: 'B1', ...many }), 1000);
+  assert.equal(rebuilt.changes, '');
+  assert.equal(rebuilt.base.lines.size, 22);
+});
+
+test('what the AI is told about the visitor: cart, earlier purchases, the page they came from', () => {
+  const now = { lang: 'bn' as const, today: '2026-12-14', signedIn: true, quiz: null, shown: [], bought: ['Kathgolap'], invite: false };
+  const t = visitorContext({ ...now, product: { slug: 'hawas-ice', name: 'Hawas Ice' }, cart: { names: ['Sabaya'], total: 760 } });
+  assert.match(t, /Bangla/);
+  assert.match(t, /৳240 short of free delivery/);
+  assert.match(t, /Kathgolap/);
+  assert.match(t, /slug hawas-ice/);
+  assert.match(visitorContext({ ...now, cart: { names: [], total: 1200 } }), /delivery is free/);
+  assert.doesNotMatch(visitorContext({ ...now, cart: { names: [], total: 0 } }), /cart/);
+  assert.match(mainText(cleanSettings({ facts: 'Eid offer' }), { main: catalogLine(hawas), count: 1 }), /Eid offer[\s\S]*CATALOGUE \(1 perfumes\)[\s\S]*hawas-ice/);
 });
 
 test('"a perfume I love" matches the inspiration by words', () => {
@@ -150,6 +214,18 @@ test('the AI answer keeps only real products and blogs, and the PICKS lines neve
   assert.deepEqual(r.picks, ['hawas-ice', 'aqua-fresh']);
   assert.deepEqual(r.blogs, ['how-to-apply']);
   assert.deepEqual(parseAnswer('Just words', new Set(), new Set()).picks, []);
+  const asks = parseAnswer('আপনি কার জন্য খুঁজছেন?\n**ASK:** নিজের জন্য | "উপহার" | নিজের জন্য', new Set(), new Set());
+  assert.equal(asks.text, 'আপনি কার জন্য খুঁজছেন?');
+  assert.deepEqual(asks.asks, ['নিজের জন্য', 'উপহার']);
+});
+
+test('while an answer is being written, the lines for the website are never shown', () => {
+  assert.equal(visibleSoFar('Try this.\nPIC'), 'Try this.');
+  assert.equal(visibleSoFar('Try this.\nPICKS: hawas'), 'Try this.');
+  assert.equal(visibleSoFar('Try this.\n**ASK'), 'Try this.');
+  assert.equal(visibleSoFar('Try this.\n'), 'Try this.');
+  assert.equal(visibleSoFar('Try this.\nAnother line'), 'Try this.\nAnother line');
+  assert.equal(visibleSoFar('Hel'), 'Hel');
 });
 
 test('phone numbers and emails are masked', () => {

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 // ---------------------------------------------------------------- model, price and limits
 
-/** Dollars per million tokens. Cache writes cost 1.25 x the input price. */
+/** Dollars per million tokens. Cache writes cost 1.25 x the input price (2 x when kept for an hour). */
 export const CHAT_MODELS: Record<string, { in: number; out: number; cacheRead: number }> = {
   'claude-sonnet-5-5': { in: 2, out: 10, cacheRead: 0.1 },
   'claude-opus-5-5': { in: 4, out: 20, cacheRead: 0.2 },
@@ -37,12 +37,15 @@ export type TokenUsage = {
   output_tokens: number;
   cache_read_input_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
+  /** how the cache writes split; without it all writes count as five-minute ones */
+  cache_creation?: { ephemeral_1h_input_tokens: number } | null;
 };
 
 export const costUsd = (model: string, u: TokenUsage) => {
   const p = CHAT_MODELS[model] ?? CHAT_MODELS[DEFAULT_CHAT_MODEL];
+  const hourWrites = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   const dollars =
-    (u.input_tokens * p.in + (u.cache_creation_input_tokens ?? 0) * p.in * 1.25 + (u.cache_read_input_tokens ?? 0) * p.cacheRead + u.output_tokens * p.out) /
+    (u.input_tokens * p.in + ((u.cache_creation_input_tokens ?? 0) * 1.25 + hourWrites * 0.75) * p.in + (u.cache_read_input_tokens ?? 0) * p.cacheRead + u.output_tokens * p.out) /
     1_000_000;
   return Math.round(dollars * 1_000_000) / 1_000_000;
 };
