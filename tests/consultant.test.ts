@@ -124,6 +124,8 @@ test('the guide uses approved data first, then the draft, then the research; a r
   const approved = { ...noScent, scentProfile: { kind: 'LOCAL', family: 'floral', accords: [], performanceTested: false } };
   assert.equal(chooseScent(approved, review({ status: 'APPROVED' }))?.family, 'floral');
   assert.equal(chooseScent(approved, undefined)?.performance, null);
+  assert.equal(chooseScent(approved, undefined)?.confidence, 'APPROVED');
+  assert.equal(chooseScent({ ...approved, scentProfile: { ...approved.scentProfile, verified: false } }, undefined)?.confidence, 'HIGH', 'approved from facts only: not checked by nose');
   const tested = { ...noScent, scentProfile: { kind: 'LOCAL', family: 'floral', accords: [], performanceTested: true } };
   assert.equal(chooseScent(tested, undefined)?.performance?.longevity, 'LONG_LASTING');
 });
@@ -153,7 +155,7 @@ test('what the AI is told about the visitor: cart, earlier purchases, the page t
   assert.match(t, /slug hawas-ice/);
   assert.match(visitorContext({ ...now, cart: { names: [], total: 1200 } }), /delivery is free/);
   assert.doesNotMatch(visitorContext({ ...now, cart: { names: [], total: 0 } }), /cart/);
-  assert.match(mainText(cleanSettings({ facts: 'Eid offer' }), { main: catalogLine(hawas), count: 1 }), /Eid offer[\s\S]*CATALOGUE \(1 perfumes\)[\s\S]*hawas-ice/);
+  assert.match(mainText(cleanSettings({ facts: 'Eid offer' }), { main: catalogLine(hawas) }), /Eid offer[\s\S]*CATALOGUE[\s\S]*hawas-ice/);
 });
 
 test('"a perfume I love" matches the inspiration by words', () => {

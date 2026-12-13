@@ -176,7 +176,8 @@ export const chooseScent = (product: ProductRow, review: ReviewRow | undefined) 
     return {
       ...approved,
       verified: true,
-      confidence: 'APPROVED' as Confidence,
+      // he may also approve the facts without having smelled our oil: then it is not "checked by nose"
+      confidence: (isObj(product.scentProfile) && product.scentProfile.verified === false ? 'HIGH' : 'APPROVED') as Confidence,
       performance: tested ? { longevity: product.longevity!, projection: product.projection!, sillage: product.sillage! } : null,
     };
   }
@@ -234,7 +235,7 @@ export const catalogParts = (base: CatalogBase | null, now: Map<string, string>,
   return {
     base,
     changes: [
-      changed.length ? `NEWEST ENTRIES (they replace any catalogue entry with the same slug)\n${changed.join('\n')}` : '',
+      changed.length ? `NEWEST ENTRIES (they replace the catalogue entry with the same slug, or the list with the same name)\n${changed.join('\n')}` : '',
       gone.length ? `NO LONGER OFFERED (never recommend): ${gone.join(', ')}` : '',
     ]
       .filter(Boolean)

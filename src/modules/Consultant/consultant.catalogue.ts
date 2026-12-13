@@ -92,14 +92,13 @@ const BEST_SELLERS = 12;
 /** The catalogue as text for the AI: a long part that rarely changes (cached by the AI) and the newest changes. */
 export const catalogueText = async () => {
   const cat = await catalogue();
-  const parts = catalogParts(base, new Map(cat.items.map((i) => [i.slug, catalogLine(i)])), Date.now());
-  base = parts.base;
   const best = [...cat.items].sort((a, b) => b.salesCount - a.salesCount).slice(0, BEST_SELLERS);
-  const extra = [
-    parts.changes,
-    `BEST SELLERS NOW: ${best.map((i) => i.slug).join(', ')}`,
-    cat.gifts.length ? `GIFT SETS (slug | name | price | what the product page says)\n${cat.gifts.map(giftLine).join('\n')}` : '',
-    cat.blogs.length ? `BLOG POSTS\n${cat.blogs.map((b) => `- ${b.slug}: ${b.title}${b.about ? ` (${b.about})` : ''}`).join('\n')}` : '',
-  ];
-  return { main: [...parts.base.lines.values()].join('\n'), count: parts.base.lines.size, extra: extra.filter(Boolean).join('\n\n') };
+  const lines = new Map(cat.items.map((i) => [i.slug, catalogLine(i)]));
+  // the short lists are one entry each (a name with a space can never be a slug)
+  lines.set('BEST SELLERS', `\nBEST SELLERS: ${best.map((i) => i.slug).sort().join(', ')}`);
+  if (cat.gifts.length) lines.set('GIFT SETS', `\nGIFT SETS (slug | name | price | what the product page says)\n${cat.gifts.map(giftLine).join('\n')}`);
+  if (cat.blogs.length) lines.set('BLOG POSTS', `\nBLOG POSTS\n${cat.blogs.map((b) => `- ${b.slug}: ${b.title}${b.about ? ` (${b.about})` : ''}`).join('\n')}`);
+  const parts = catalogParts(base, lines, Date.now());
+  base = parts.base;
+  return { main: [...parts.base.lines.values()].join('\n'), changes: parts.changes };
 };

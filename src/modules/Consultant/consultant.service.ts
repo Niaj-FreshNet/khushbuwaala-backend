@@ -326,7 +326,7 @@ const startTurn = async (req: Request) => {
       [
         // the same long text for every visitor: kept for an hour, so a quiet hour does not pay for it again
         { type: 'text', text: mainText(a.settings, texts), cache_control: { type: 'ephemeral', ttl: '1h' } },
-        { type: 'text', text: texts.extra },
+        ...(texts.changes ? [{ type: 'text' as const, text: texts.changes }] : []),
       ],
       [...history, { role: 'user', content: `<context>\n${context}\n</context>\n\n${text}` }],
       onText,
