@@ -55,8 +55,9 @@ router.get('/my-orders', auth("USER", "SUPER_ADMIN", "ADMIN", "SALESMAN"), Order
 router.get('/my-orders/:id', auth('USER'), OrderController.getMyOrderByID);
 
 router.delete(
+  // only the Super Admin may delete an order (owner, 2026-12-13); admins cancel instead
   '/delete-order/:id',
-  auth('SUPER_ADMIN', 'ADMIN'),
+  auth('SUPER_ADMIN'),
   OrderController.deleteOrder
 );
 

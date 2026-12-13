@@ -64,7 +64,7 @@ router.patch(
 // Delete sale route
 router.delete(
   '/delete-sale/:id',
-  auth('SUPER_ADMIN', 'ADMIN'), // Typically restricted to Admins
+  auth('SUPER_ADMIN'), // a sale is an order: only the Super Admin deletes one
   SalesController.deleteSale
 );
 
