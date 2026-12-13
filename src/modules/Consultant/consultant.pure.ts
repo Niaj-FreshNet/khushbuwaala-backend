@@ -35,8 +35,8 @@ export type ConsultantSettings = {
 
 export const DEFAULT_SETTINGS: ConsultantSettings = {
   live: false,
-  name: 'Khushbuwaala',
-  nameBn: 'খুশবুওয়ালা',
+  name: 'Khushbuwaala AI',
+  nameBn: 'খুশবুওয়ালা AI',
   previewKey: '',
   guestNudgeAfter: 3,
   guestDailyMessages: 20,

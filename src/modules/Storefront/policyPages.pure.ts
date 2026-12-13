@@ -128,17 +128,17 @@ export const FACT_PLACES: Partial<Record<PolicySlug, string[]>> = {
     `Checkout charges (backend orderPricing.ts): ৳${SHIPPING_INSIDE_DHAKA} inside Dhaka, ৳${SHIPPING_OUTSIDE_DHAKA} outside, free from ৳${FREE_SHIPPING_MIN}. Editing this page does not change what customers pay: that needs a code change.`,
     'Shop announcement bar (Website → Homepage): "Free shipping on orders over ৳1000".',
     'Shop words (storefront en.ts / bn.ts): product page and cart delivery lines (৳60 / ৳120), "Free delivery on orders of ৳1,000 or more" on the home and product pages.',
-    'The scent guide chat and the AI inbox drafts quote the same charges and times (within 1 day in Dhaka, 1–2 days outside).',
+    'Khushbuwaala AI and the AI inbox drafts quote the same charges and times (within 1 day in Dhaka, 1–2 days outside).',
   ],
   'exchange-policy': [
     'Refund policy page: the same 7-day window.',
     'Shop words (storefront en.ts / bn.ts): "Exchange within 7 days" badges, and the product page promise "notify us within 7 days" for a broken, leaked or wrong perfume.',
-    'The scent guide chat: broken, leaked or wrong perfume → tell the shop within 7 days.',
+    'Khushbuwaala AI: broken, leaked or wrong perfume → tell the shop within 7 days.',
   ],
   'refund-policy': [
     'Exchange policy page: the same 7-day window.',
     'Shop words (storefront en.ts / bn.ts): "Exchange within 7 days" badges and the product page promise.',
-    'The scent guide chat: broken, leaked or wrong perfume → tell the shop within 7 days.',
+    'Khushbuwaala AI: broken, leaked or wrong perfume → tell the shop within 7 days.',
   ],
 };
 
@@ -163,7 +163,7 @@ export const factWarnings = (slug: PolicySlug, body: string): string[] => {
   }
   if (slug === 'exchange-policy' || slug === 'refund-policy') {
     if (!/(^|[^0-9])7(?![0-9])/.test(text))
-      out.push('The page no longer mentions the 7-day window. The other policy page and the scent guide chat still say 7 days.');
+      out.push('The page no longer mentions the 7-day window. The other policy page and Khushbuwaala AI still say 7 days.');
   }
   return out;
 };

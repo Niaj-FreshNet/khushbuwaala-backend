@@ -76,7 +76,7 @@ test('settings: defaults, limits kept in range, a bad preview key is dropped', (
   assert.equal(s.guestDailyMessages, 20);
   assert.equal(s.dailyUsd, 5);
   assert.equal(s.previewKey, '');
-  assert.equal(cleanSettings({ name: '' }).name, 'Khushbuwaala');
+  assert.equal(cleanSettings({ name: '' }).name, 'Khushbuwaala AI');
 });
 
 test('scent fields read both an approved profile and a review proposal, and drop unknown words', () => {
@@ -294,7 +294,7 @@ test('a booking needs a real mobile, a listed area and a free slot', () => {
 test('Bangla pages get Bangla names and Bangla booking problems; any Dhaka place can be booked', () => {
   const s = cleanHomeSettings({ slots: ['17:00-19:00'], daysAhead: 1, minNoticeHours: 0 });
   assert.equal(s.nameBn, 'খুশবুওয়ালা অ্যাট হোম');
-  assert.equal(cleanSettings({}).nameBn, 'খুশবুওয়ালা');
+  assert.equal(cleanSettings({}).nameBn, 'খুশবুওয়ালা AI');
   assert.ok(s.areas.includes('Other area in Dhaka city') && s.areas.includes('Mirpur DOHS'));
   const days = openSlots(s, new Date('2026-12-05T08:00:00Z'), new Map());
   const b = bookingInput.parse({ name: 'রহিম', phone: '০১৭১২৩৪৫৬৭৮', area: 'Other area in Dhaka city', address: 'বাসা ১০, রোড ৫', date: '2026-12-05', slot: '17:00-19:00', lang: 'bn' });
