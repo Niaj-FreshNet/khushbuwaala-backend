@@ -465,6 +465,7 @@ const CONTROL = /^\s*\**(PICKS|BLOGS|ASK)\**\s*:\**\s*(.*)$/i;
  */
 export const parseAnswer = (raw: string, knownProducts: Set<string>, knownBlogs: Set<string>) => {
   const picks: string[] = [];
+  const sizes: number[] = [];
   const blogs: string[] = [];
   const asks: string[] = [];
   const keep: string[] = [];
@@ -482,10 +483,16 @@ export const parseAnswer = (raw: string, knownProducts: Set<string>, knownBlogs:
     const list = what === 'PICKS' ? picks : blogs;
     const known = what === 'PICKS' ? knownProducts : knownBlogs;
     const slugs = m[2].split(/[,\s]+/).map((x) => x.trim().replace(/^slug=/, '')).filter(Boolean);
-    for (const x of slugs) if (known.has(x) && !list.includes(x)) list.push(x);
+    for (const raw of slugs) {
+      // a pick may name the size it recommends: "hawas-ice:3"
+      const [x, size] = raw.split(':');
+      if (!known.has(x) || list.includes(x)) continue;
+      list.push(x);
+      if (list === picks) sizes.push(parseFloat(size ?? '') || 0);
+    }
   }
   const text = keep.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { text, picks: picks.slice(0, CHAT_LIMITS.maxPicks), blogs: blogs.slice(0, 2), asks: asks.slice(0, 3) };
+  return { text, picks: picks.slice(0, CHAT_LIMITS.maxPicks), pickSizes: sizes.slice(0, CHAT_LIMITS.maxPicks), blogs: blogs.slice(0, 2), asks: asks.slice(0, 3) };
 };
 
 /** The part of a half-written answer the visitor may already see (never a PICKS / BLOGS / ASK line). */

@@ -13,7 +13,7 @@ export type Catalogue = {
   at: number;
   items: CatalogItem[];
   gifts: GiftSet[];
-  blogs: { slug: string; title: string; about: string }[];
+  blogs: { slug: string; title: string; titleBn: string | null; about: string }[];
   /** published products the guide cannot talk about yet (no photo, no scent record, or rejected) */
   missing: string[];
 };
@@ -50,11 +50,11 @@ export const catalogue = async (): Promise<Catalogue> => {
     }),
     prisma.scentReview.findMany({ select: { productId: true, status: true, confidence: true, proposal: true, draft: true } }),
     prisma.discount.findMany({ where: { productId: { not: null } } }),
-    prisma.blog.findMany({ where: { isPublish: true }, select: { slug: true, title: true, metaDescription: true }, orderBy: { createdAt: 'desc' }, take: 30 }),
+    prisma.blog.findMany({ where: { isPublish: true }, select: { slug: true, title: true, metaDescription: true, bn: true }, orderBy: { createdAt: 'desc' }, take: 30 }),
   ]);
   const now = new Date();
   const reviewOf = new Map(reviews.map((r) => [r.productId, r]));
-  const out: Catalogue = { at: Date.now(), items: [], gifts: [], missing: [], blogs: blogs.map((b) => ({ slug: b.slug, title: b.title, about: (b.metaDescription ?? '').slice(0, 160) })) };
+  const out: Catalogue = { at: Date.now(), items: [], gifts: [], missing: [], blogs: blogs.map((b) => ({ slug: b.slug, title: b.title, titleBn: (b.bn?.content && b.bn.title) || null, about: (b.metaDescription ?? '').slice(0, 160) })) };
 
   for (const p of products) {
     const sizes: CatalogSize[] = p.variants

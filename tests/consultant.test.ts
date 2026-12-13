@@ -216,6 +216,8 @@ test('the AI answer keeps only real products and blogs, and the PICKS lines neve
   assert.deepEqual(r.picks, ['hawas-ice', 'aqua-fresh']);
   assert.deepEqual(r.blogs, ['how-to-apply']);
   assert.deepEqual(parseAnswer('Just words', new Set(), new Set()).picks, []);
+  const sized = parseAnswer('Try it.\nPICKS: hawas-ice:3, black-oud:nope, made-up:6', new Set(['hawas-ice', 'black-oud']), new Set());
+  assert.deepEqual([sized.picks, sized.pickSizes], [['hawas-ice', 'black-oud'], [3, 0]]);
   const asks = parseAnswer('আপনি কার জন্য খুঁজছেন?\n**ASK:** নিজের জন্য | "উপহার" | নিজের জন্য', new Set(), new Set());
   assert.equal(asks.text, 'আপনি কার জন্য খুঁজছেন?');
   assert.deepEqual(asks.asks, ['নিজের জন্য', 'উপহার']);

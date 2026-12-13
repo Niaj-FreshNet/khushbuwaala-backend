@@ -1419,17 +1419,18 @@ model ConsultantChat {
 }
 
 model ConsultantMessage {
-  id       String   @id @default(auto()) @map("_id") @db.ObjectId
-  chatId   String   @db.ObjectId
-  role     String // USER | ASSISTANT
-  text     String
-  picks    String[] // product slugs the answer recommended (checked against the catalogue)
-  blogs    String[] // blog slugs it suggested
-  model    String?
-  costUsd  Float?
-  rating   Int? // 1 helpful, -1 not helpful
-  feedback String? // "this is wrong" note from the visitor
-  at       DateTime @default(now())
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  chatId    String   @db.ObjectId
+  role      String // USER | ASSISTANT
+  text      String
+  picks     String[] // product slugs the answer recommended (checked against the catalogue)
+  pickSizes Float[]  @default([]) // the size recommended for each pick, 0 = none
+  blogs     String[] // blog slugs it suggested
+  model     String?
+  costUsd   Float?
+  rating    Int? // 1 helpful, -1 not helpful
+  feedback  String? // "this is wrong" note from the visitor
+  at        DateTime @default(now())
 
   @@index([chatId, at])
   @@map("consultant_messages")

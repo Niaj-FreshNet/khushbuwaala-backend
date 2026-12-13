@@ -118,16 +118,17 @@ const giftCard = (g: GiftSet, reasons: Reason[] = []) => ({
   accords: [],
 });
 
-const cardsOf = (slugs: string[], cat: Catalogue) =>
-  slugs.flatMap((slug) => {
-    const p = cat.items.find((i) => i.slug === slug);
-    if (p) return [card(p)];
-    const g = cat.gifts.find((i) => i.slug === slug);
-    return g ? [giftCard(g)] : [];
+/** Cards for what the AI picked; `sizes` = the size it recommended for each (0 = none named). */
+const cardsOf = (slugs: string[], cat: Catalogue, sizes: number[] = []) =>
+  slugs.flatMap((slug, i) => {
+    const p = cat.items.find((x) => x.slug === slug);
+    const g = p ? undefined : cat.gifts.find((x) => x.slug === slug);
+    const c = p ? card(p) : g ? giftCard(g) : null;
+    return c ? [{ ...c, startSize: c.sizes.find((s) => s.size === sizes[i])?.id ?? null }] : [];
   });
 
 const blogsOf = (slugs: string[], cat: Catalogue) =>
-  slugs.flatMap((slug) => cat.blogs.filter((b) => b.slug === slug).map((b) => ({ slug: b.slug, title: b.title })));
+  slugs.flatMap((slug) => cat.blogs.filter((b) => b.slug === slug).map((b) => ({ slug: b.slug, title: b.title, titleBn: b.titleBn })));
 
 // ---------------------------------------------------------------- public: config and quiz
 
@@ -350,7 +351,7 @@ const startTurn = async (req: Request) => {
           data: { visitorId, userId: user?.id ?? null, preview: a.preview, lang, quiz: quizAnswers ? json(quizAnswers) : undefined, page: input.data.page ?? input.data.product ?? null },
         }));
       const q = await tx.consultantMessage.create({ data: { chatId: c.id, role: 'USER', text } });
-      const r = await tx.consultantMessage.create({ data: { chatId: c.id, role: 'ASSISTANT', text: reply, picks: parsed.picks, blogs: parsed.blogs, model: m, costUsd: spent } });
+      const r = await tx.consultantMessage.create({ data: { chatId: c.id, role: 'ASSISTANT', text: reply, picks: parsed.picks, pickSizes: parsed.pickSizes, blogs: parsed.blogs, model: m, costUsd: spent } });
       if (g.nudge) await tx.consultantMessage.create({ data: { chatId: c.id, role: 'NUDGE', text: 'sign-up invitation shown' } });
       await tx.consultantChat.update({
         where: { id: c.id },
@@ -365,7 +366,7 @@ const startTurn = async (req: Request) => {
       asks: parsed.asks,
       messages: [
         { id: saved.q.id, role: 'USER', text },
-        { id: saved.r.id, role: 'ASSISTANT', text: reply, picks: cardsOf(parsed.picks, cat), blogs: blogsOf(parsed.blogs, cat) },
+        { id: saved.r.id, role: 'ASSISTANT', text: reply, picks: cardsOf(parsed.picks, cat, parsed.pickSizes), blogs: blogsOf(parsed.blogs, cat) },
       ],
     };
   };
@@ -431,7 +432,7 @@ const mine = async (req: Request) => {
       role: r.role,
       text: r.text,
       rating: r.rating,
-      picks: cardsOf(r.picks, cat),
+      picks: cardsOf(r.picks, cat, r.pickSizes),
       blogs: blogsOf(r.blogs, cat),
     })),
   };
