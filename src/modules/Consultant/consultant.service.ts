@@ -15,6 +15,7 @@ import { anthropic } from '../Ai/ai.chat.service';
 import { chatModel, costUsd } from '../Ai/ai.chat.pure';
 import { ACCORDS, FAMILIES, OCCASIONS, SEASONS } from '../ScentReview/scentReview.vocab';
 import { catalogue, catalogueText, forgetCatalogue, type Catalogue } from './consultant.catalogue';
+import { ordersOf, ownChats, remember } from './consultant.memory';
 import { mainText, visitorContext } from './consultant.prompt';
 import {
   CHAT_LIMITS,
@@ -25,6 +26,7 @@ import {
   chatInput,
   cleanSettings,
   feedbackInput,
+  firstName,
   gate,
   maskPrivate,
   parseAnswer,
@@ -83,6 +85,8 @@ export const accessFor = async (req: Request) => {
 const mustBeOpen = (a: { open: boolean; settings: ConsultantSettings }) => {
   if (!a.open) throw new AppError(httpStatus.NOT_FOUND, `${a.settings.name} is not open yet.`);
 };
+
+const DAY = 86_400_000;
 
 // ---------------------------------------------------------------- cards
 
@@ -220,10 +224,20 @@ const usageToday = async (now = new Date()) => {
 /** The shop's flagship conversation runs on the best model; AI_CONSULTANT_MODEL can name another one. */
 const model = () => chatModel(process.env.AI_CONSULTANT_MODEL || 'claude-opus-5-5');
 
+/**
+ * A chat that belongs to an account is only for that account: after signing out, or for the next person on
+ * the same phone, it is closed (it can speak about the customer's orders).
+ */
 const ownChat = async (id: string, visitor: string, user?: AuthUser | null) => {
   const chat = await prisma.consultantChat.findUnique({ where: { id } });
-  if (!chat || (chat.visitorId !== visitor && (!user || chat.userId !== user.id))) throw new AppError(httpStatus.NOT_FOUND, 'Chat not found');
+  if (!chat || (chat.userId ? chat.userId !== user?.id : chat.visitorId !== visitor)) throw new AppError(httpStatus.NOT_FOUND, 'Chat not found');
   return chat;
+};
+
+/** The chat to go on with; null = begin a new one (this device's chat now belongs to an account that is not signed in). */
+const chatToContinue = async (id: string, visitor: string, user?: AuthUser | null) => {
+  const chat = await prisma.consultantChat.findUnique({ where: { id } });
+  return chat?.userId && chat.userId !== user?.id && chat.visitorId === visitor ? null : ownChat(id, visitor, user);
 };
 
 /** Answers today for this visitor (or account), and whether they were already invited to sign up. */
@@ -238,17 +252,10 @@ const visitorToday = async (visitor: string, user?: AuthUser | null) => {
   if (!ids.length) return { answers: 0, nudged: false };
   const [answers, nudged] = await Promise.all([
     prisma.consultantMessage.count({ where: { chatId: { in: ids }, role: 'ASSISTANT', at: { gte: dhakaDayStart(dhakaYmd(new Date())) } } }),
-    prisma.consultantMessage.count({ where: { chatId: { in: ids }, role: 'NUDGE' } }),
+    // invited at most once a week
+    prisma.consultantMessage.count({ where: { chatId: { in: ids }, role: 'NUDGE', at: { gte: new Date(Date.now() - 7 * DAY) } } }),
   ]);
   return { answers, nudged: nudged > 0 };
-};
-
-/** Names of perfumes a signed-in customer bought before (their own orders only), newest first. */
-const boughtBefore = async (user: AuthUser | null | undefined, cat: Catalogue) => {
-  if (!user) return [];
-  const orders = await prisma.order.findMany({ where: { customerId: user.id, status: { not: 'CANCELED' } }, orderBy: { orderTime: 'desc' }, take: 10, select: { productIds: true } });
-  const names = new Map([...cat.items, ...cat.gifts].map((p) => [p.id, p.name]));
-  return [...new Set(orders.flatMap((o) => o.productIds).map((id) => names.get(id)).filter((n): n is string => !!n))].slice(0, 8);
 };
 
 /** Asks the AI; `onText` gets the visible words so far while the answer is being written. */
@@ -298,7 +305,7 @@ const startTurn = async (req: Request) => {
   if (!g.allowed) {
     return { refused: { mustSignIn: g.mustSignIn, limitReached: !g.mustSignIn, chatId: input.data.chatId ?? null, messages: [] } };
   }
-  const existing = input.data.chatId ? await ownChat(input.data.chatId, visitorId, user) : null;
+  const existing = input.data.chatId ? await chatToContinue(input.data.chatId, visitorId, user) : null;
 
   const answer = async (onText?: (text: string) => void) => {
     const earlier = existing
@@ -327,7 +334,7 @@ const startTurn = async (req: Request) => {
       shown: (existing?.picks ?? []).slice(-6),
       product: input.data.product ? bySlug.get(input.data.product) : null,
       cart: cart ? { total: Math.round(cart.total), names: cart.slugs.map((x) => bySlug.get(x)?.name).filter((n): n is string => !!n) } : null,
-      bought: await boughtBefore(user, cat),
+      memory: await remember(visitorId, user?.id ?? null, existing?.id ?? null, cat),
       invite: g.nudge,
     });
 
@@ -415,6 +422,16 @@ const chatStream = async (req: Request, res: Response) => {
   res.end();
 };
 
+/** For the first screen of a signed-in customer: their first name, the last perfume they kept, an order on its way. */
+const welcome = async (user: AuthUser) => {
+  const [account, orders] = await Promise.all([prisma.user.findUnique({ where: { id: user.id }, select: { name: true } }), ordersOf(user.id)]);
+  return {
+    name: firstName(account?.name),
+    lastBought: orders.filter((o) => o.kept).flatMap((o) => o.items)[0]?.name ?? null,
+    orderOnTheWay: orders.some((o) => o.open),
+  };
+};
+
 /** The visitor's latest chat, to continue where they left off. */
 const mine = async (req: Request) => {
   const a = await accessFor(req);
@@ -423,15 +440,17 @@ const mine = async (req: Request) => {
   if (!v.success) throw new AppError(httpStatus.BAD_REQUEST, 'visitorId is missing');
   await claimChats(v.data, req.user);
   const chat = await prisma.consultantChat.findFirst({
-    where: req.user ? { OR: [{ visitorId: v.data }, { userId: req.user.id }] } : { visitorId: v.data },
+    where: ownChats(v.data, req.user?.id),
     orderBy: { updatedAt: 'desc' },
   });
-  if (!chat) return { chat: null };
+  const me = req.user ? await welcome(req.user) : null;
+  if (!chat) return { me, chat: null };
   const [rows, cat] = await Promise.all([
     prisma.consultantMessage.findMany({ where: { chatId: chat.id, role: { in: ['USER', 'ASSISTANT'] } }, orderBy: { at: 'desc' }, take: 60 }),
     catalogue(),
   ]);
   return {
+    me,
     chat: { id: chat.id, quiz: chat.quiz, updatedAt: chat.updatedAt },
     // what the quick questions found, for a visitor who left before chatting
     picks: rows.length ? [] : inBudget(cardsOf(chat.picks, cat), (chat.quiz as { budget?: unknown } | null)?.budget),
@@ -459,7 +478,6 @@ const feedback = async (req: Request) => {
   return { ok: true };
 };
 
-const DAY = 86_400_000;
 /** An order counts as "after the guide" when the visitor used it in the 14 days before. */
 const ORDER_WINDOW_DAYS = 14;
 

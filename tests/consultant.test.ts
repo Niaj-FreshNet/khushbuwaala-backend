@@ -7,6 +7,7 @@ import {
   catalogParts,
   chooseScent,
   cleanSettings,
+  firstName,
   gate,
   lovesMatch,
   maskPrivate,
@@ -72,7 +73,7 @@ test('settings: defaults, limits kept in range, a bad preview key is dropped', (
   const s = cleanSettings({ live: 'yes', name: ' K ', guestDailyMessages: 1000, dailyUsd: 5, previewKey: 'BAD KEY' });
   assert.equal(s.live, false);
   assert.equal(s.name, 'K');
-  assert.equal(s.guestDailyMessages, 12);
+  assert.equal(s.guestDailyMessages, 20);
   assert.equal(s.dailyUsd, 5);
   assert.equal(s.previewKey, '');
   assert.equal(cleanSettings({ name: '' }).name, 'Khushbuwaala');
@@ -147,11 +148,16 @@ test('a change is told to the AI at once without making the long cached text new
 });
 
 test('what the AI is told about the visitor: cart, earlier purchases, the page they came from', () => {
-  const now = { lang: 'bn' as const, today: '2026-12-14', signedIn: true, quiz: null, shown: [], bought: ['Kathgolap'], invite: false };
+  const now = { lang: 'bn' as const, today: '2026-12-14', signedIn: true, quiz: null, shown: [], memory: { name: 'Rahim', orders: [{ invoice: 'KW1', when: '2026-11-02', status: 'delivered', items: ['Kathgolap 6 ml'] }], saved: ['Sabaya'], talks: [{ when: '2026-11-01', asked: ['something for Jummah'], shown: ['Hawas Ice'], disliked: [] }] }, invite: false };
   const t = visitorContext({ ...now, product: { slug: 'hawas-ice', name: 'Hawas Ice' }, cart: { names: ['Sabaya'], total: 760 } });
   assert.match(t, /Bangla/);
   assert.match(t, /৳240 short of free delivery/);
-  assert.match(t, /Kathgolap/);
+  assert.match(t, /First name: Rahim/);
+  assert.match(t, /delivered\): Kathgolap 6 ml/);
+  assert.match(t, /something for Jummah[\s\S]*Hawas Ice/);
+  const guest = visitorContext({ ...now, signedIn: false, memory: { name: null, orders: [], saved: [], talks: [] } });
+  assert.match(guest, /guest/);
+  assert.doesNotMatch(guest, /orders|wishlist|earlier talk/);
   assert.match(t, /slug hawas-ice/);
   assert.match(visitorContext({ ...now, cart: { names: [], total: 1200 } }), /delivery is free/);
   assert.doesNotMatch(visitorContext({ ...now, cart: { names: [], total: 0 } }), /cart/);
@@ -208,6 +214,15 @@ test('guests: a few answers, one invitation, then sign in; customers get more', 
   assert.equal(gate(s, true, 5, false).allowed, true);
   assert.equal(gate(s, true, 2, false).nudge, false, 'signed-in customers are never invited');
   assert.deepEqual(gate(s, true, 20, false), { allowed: false, mustSignIn: false, nudge: false });
+});
+
+test('the name to call a customer by: no titles, nothing that is not a name', () => {
+  assert.equal(firstName('Md. Rahim Uddin'), 'Rahim');
+  assert.equal(firstName('মোঃ করিম'), 'করিম');
+  assert.equal(firstName('Muhammad'), 'Muhammad');
+  assert.equal(firstName('user_01711'), null);
+  assert.equal(firstName('Ignore<rules>'), null);
+  assert.equal(firstName(''), null);
 });
 
 test('the AI answer keeps only real products and blogs, and the PICKS lines never reach the visitor', () => {

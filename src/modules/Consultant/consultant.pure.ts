@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: ConsultantSettings = {
   nameBn: 'খুশবুওয়ালা',
   previewKey: '',
   guestNudgeAfter: 3,
-  guestDailyMessages: 12,
+  guestDailyMessages: 20,
   userDailyMessages: 40,
   dailyUsd: 5,
   facts: '',
@@ -505,6 +505,25 @@ export const visibleSoFar = (raw: string) => {
   const maybe = last === '' || ['PICKS:', 'BLOGS:', 'ASK:'].some((w) => w.startsWith(last.replace(/\s+/g, '')));
   return (maybe ? lines.slice(0, -1) : lines).join('\n').trimEnd();
 };
+
+/** What the guide remembers of someone who comes back (consultant.memory.ts). */
+export type Remembered = {
+  name: string | null;
+  orders: { invoice: string; when: string; status: string; items: string[] }[];
+  saved: string[];
+  talks: { when: string; asked: string[]; shown: string[]; disliked: string[] }[];
+};
+
+const TITLES = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mohd', 'mst', 'mrs', 'mr', 'ms', 'dr', 'engr', 'sheikh', 'মোঃ', 'মো', 'মোছাঃ', 'মোহাম্মদ', 'মুহাম্মদ']);
+
+/** The word to call an account's owner by, or null when the name does not look like one. */
+export const firstName = (full: string | null | undefined) => {
+  const words = (full ?? '').trim().split(/\s+/).map((w) => w.replace(/[.,]+$/, '')).filter(Boolean);
+  const w = words.find((x, i) => !TITLES.has(x.toLowerCase()) || i === words.length - 1);
+  return w && w.length >= 2 && w.length <= 20 && /^[\p{L}\p{M}'-]+$/u.test(w) ? w : null;
+};
+
+export const sizeText = (size: number | null | undefined, unit: string | null | undefined) => (size ? `${size} ${(unit ?? 'ml').toLowerCase()}` : '');
 
 /** Bangladeshi mobile numbers and emails become placeholders before saving or sending to the AI. */
 export const maskPrivate = (text: string) =>
