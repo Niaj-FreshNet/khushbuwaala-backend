@@ -128,7 +128,7 @@ export const FACT_PLACES: Partial<Record<PolicySlug, string[]>> = {
     `Checkout charges (backend orderPricing.ts): ৳${SHIPPING_INSIDE_DHAKA} inside Dhaka, ৳${SHIPPING_OUTSIDE_DHAKA} outside, free from ৳${FREE_SHIPPING_MIN}. Editing this page does not change what customers pay: that needs a code change.`,
     'Shop announcement bar (Website → Homepage): "Free shipping on orders over ৳1000".',
     'Shop words (storefront en.ts / bn.ts): product page and cart delivery lines (৳60 / ৳120), "Free delivery on orders of ৳1,000 or more" on the home and product pages.',
-    'Khushbuwaala AI and the AI inbox drafts quote the same charges and times (within 1 day in Dhaka, 1–2 days outside).',
+    'Khushbuwaala AI and the AI inbox drafts quote the same charges and times (1–2 days in Dhaka, 2–3 days outside).',
   ],
   'exchange-policy': [
     'Refund policy page: the same 7-day window.',

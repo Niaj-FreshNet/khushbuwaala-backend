@@ -79,5 +79,12 @@ test('banner picture sizes are kept as pairs; a banner may have no button', () =
   assert.deepEqual(settings.hero[0], { image: '/a.webp', mobileImage: '/m.webp', imageWidth: 1760, imageHeight: 800, mobileWidth: 1080, mobileHeight: 1080, alt: 'Khushbuwaala', buttonText: 'Shop Now', link: '/shop' });
   // half a size, and a phone size without a phone picture, are dropped
   assert.deepEqual(settings.hero[1], { image: '/b.webp', alt: 'Khushbuwaala', buttonText: '', link: '/shop' });
+  // words over the picture: stored only when there is a title, tags stripped, unknown colour = light
+  const words = cleanSettings({ hero: [
+    { image: '/a.webp', link: '/shop', title: 'Perfume <b>oils', titleBn: 'পারফিউম অয়েল', text: '', textColor: 'pink' },
+    { image: '/a.webp', link: '/shop', text: 'no title', textColor: 'dark' },
+  ] }).settings.hero;
+  assert.deepEqual([words[0].title, words[0].titleBn, words[0].text, words[0].textColor], ['Perfume b oils', 'পারফিউম অয়েল', undefined, 'light']);
+  assert.deepEqual([words[1].text, words[1].textColor], [undefined, undefined]);
   assert.deepEqual(settings.hero[2], { image: '/c.webp', alt: 'Khushbuwaala', buttonText: 'Eid offers', link: '/shop' });
 });

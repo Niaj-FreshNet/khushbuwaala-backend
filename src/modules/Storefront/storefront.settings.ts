@@ -15,6 +15,14 @@ export type HeroSlide = {
   /** Empty = no button: the whole banner is the link (for artwork that carries its own text). */
   buttonText: string;
   link: string;
+  /** Words the shop writes over the picture (empty = the picture carries its own text, or none). */
+  title?: string;
+  titleBn?: string;
+  text?: string;
+  textBn?: string;
+  buttonTextBn?: string;
+  /** Colour of those words: light on a dark picture, dark on a light one. */
+  textColor?: 'light' | 'dark';
 };
 
 export type HomeRow = {
@@ -45,9 +53,57 @@ export const DEFAULT_SETTINGS: StorefrontSettings = {
   preOrder: { leadText: { en: 'Ships in 3-7 days', bn: '৩-৭ দিনের মধ্যে পাঠানো হবে' }, leadDays: 7 },
   notices: ['Free shipping on orders over ৳1000', 'Premium Quality, Authentic Products', 'Cash on Delivery Available'],
   hero: [
-    { image: '/hero1desktop11.webp', mobileImage: '/hero1mobile11.webp', alt: 'Khushbuwaala perfume oils', buttonText: 'Shop Now', link: '/shop' },
-    { image: '/hero2desktop22.webp', mobileImage: '/hero2mobile22.webp', alt: 'Khushbuwaala attars and oud', buttonText: 'Explore Collections', link: '/shop' },
-    { image: '/hero3desktop33.webp', mobileImage: '/hero3mobile33.webp', alt: 'Khushbuwaala attars and oud', buttonText: 'Best Sellers', link: '/shop?sort=popular' },
+    {
+      image: '/banners/perfume-oils-wide.webp',
+      mobileImage: '/banners/perfume-oils-phone.webp',
+      imageWidth: 2880,
+      imageHeight: 1020,
+      mobileWidth: 1080,
+      mobileHeight: 1200,
+      alt: 'Khushbuwaala perfume oils and attar',
+      buttonText: 'Shop Now',
+      link: '/shop',
+      title: 'Perfume oils and attar',
+      titleBn: 'পারফিউম অয়েল ও আতর',
+      text: 'Alcohol-free, in sizes from 3 ml.',
+      textBn: 'অ্যালকোহলমুক্ত, ৩ মিলি থেকে শুরু।',
+      buttonTextBn: 'কেনাকাটা করুন',
+      textColor: 'dark',
+    },
+    {
+      image: '/banners/arabian-attar-wide.webp',
+      mobileImage: '/banners/arabian-attar-phone.webp',
+      imageWidth: 2880,
+      imageHeight: 1020,
+      mobileWidth: 1080,
+      mobileHeight: 1200,
+      alt: 'Arabian attar and oud from Khushbuwaala',
+      buttonText: 'View Collection',
+      link: '/oriental-attar',
+      title: 'Arabian attar and oud',
+      titleBn: 'আরবীয় আতর ও উদ',
+      text: 'Oud, musk, amber and mukhallat blends.',
+      textBn: 'উদ, মাস্ক, অ্যাম্বার ও মুখাল্লাতের সংমিশ্রণ।',
+      buttonTextBn: 'কালেকশন দেখুন',
+      textColor: 'light',
+    },
+    {
+      image: '/banners/gift-sets-wide.webp',
+      mobileImage: '/banners/gift-sets-phone.webp',
+      imageWidth: 2880,
+      imageHeight: 1020,
+      mobileWidth: 1080,
+      mobileHeight: 1200,
+      alt: 'Khushbuwaala perfume oil gift box',
+      buttonText: 'View Gift Sets',
+      link: '/gifts-and-packages',
+      title: 'Perfume gift sets',
+      titleBn: 'পারফিউম গিফট সেট',
+      text: 'Four perfume oils in one box.',
+      textBn: 'এক বক্সে চারটি পারফিউম অয়েল।',
+      buttonTextBn: 'গিফট সেট দেখুন',
+      textColor: 'light',
+    },
   ],
   homeRows: [
     { title: 'Best Sellers', query: 'sort=popular&inStock=1', href: '/shop', linkLabel: 'See all perfumes', enabled: true },
@@ -58,7 +114,7 @@ export const DEFAULT_SETTINGS: StorefrontSettings = {
   ],
 };
 
-export const LIMITS = { notices: 6, noticeLength: 90, hero: 6, homeRows: 8, title: 50, label: 40, alt: 140, query: 240, leadText: 60, leadDays: 90 } as const;
+export const LIMITS = { notices: 6, noticeLength: 90, hero: 6, homeRows: 8, title: 50, label: 40, heroText: 90, alt: 140, query: 240, leadText: 60, leadDays: 90 } as const;
 
 /** Hosts a banner picture may come from (the storefront only loads images from these). */
 const IMAGE_HOSTS = ['res.cloudinary.com'];
@@ -133,6 +189,23 @@ const cleanPreOrder = (value: unknown, problems: string[]): PreOrderSettings => 
   };
 };
 
+/** The words over a banner picture; only what was filled in is stored. */
+const heroWords = (s: Record<string, unknown>): Partial<HeroSlide> => {
+  const title = text(s.title, LIMITS.title);
+  if (!title) return {};
+  const rest = {
+    titleBn: text(s.titleBn, LIMITS.title),
+    text: text(s.text, LIMITS.heroText),
+    textBn: text(s.textBn, LIMITS.heroText),
+    buttonTextBn: text(s.buttonTextBn, LIMITS.label),
+  };
+  return {
+    title,
+    ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v)),
+    textColor: s.textColor === 'dark' ? 'dark' : 'light',
+  };
+};
+
 export type CleanResult = { settings: StorefrontSettings; problems: string[] };
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -173,6 +246,7 @@ export const cleanSettings = (input: unknown): CleanResult => {
       // not sent at all = the usual button; sent empty = the owner wants no button
       buttonText: s.buttonText === undefined || s.buttonText === null ? 'Shop Now' : text(s.buttonText, LIMITS.label),
       link,
+      ...heroWords(s),
     });
   });
 

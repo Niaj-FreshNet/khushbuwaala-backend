@@ -118,7 +118,7 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
   T({
     event: 'order_confirm_request', channel: 'WHATSAPP', group: 'ORDER', name: 'Ask to confirm',
     when: 'Sent by staff from an order (Message button) to confirm a website order.',
-    body: "Assalamu Alaikum.\n\nThank you for ordering from {shop_name}! We are reaching out to confirm your order (Order ID: {invoice}), which was placed recently on our website.\n\nPlease reply to confirm, and you will receive your parcel within 1-2 days, Insha'Allah.\n\nTrack your order here:\n{track_order_link}",
+    body: "Assalamu Alaikum.\n\nThank you for ordering from {shop_name}! We are reaching out to confirm your order (Order ID: {invoice}), which was placed recently on our website.\n\nPlease reply to confirm. Delivery takes 1-2 days inside Dhaka and 2-3 days outside Dhaka, Insha'Allah.\n\nTrack your order here:\n{track_order_link}",
   }),
   T({
     event: 'order_confirm_request', channel: 'SMS', group: 'ORDER', name: 'Ask to confirm',
@@ -128,12 +128,12 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
   T({
     event: 'order_confirmed', channel: 'WHATSAPP', group: 'ORDER', name: 'Order confirmed',
     when: 'Sent by staff from an order (Message button) after the customer confirms.',
-    body: "Thank you for reaching out to {shop_name}! Your order (Order ID: {invoice}) is now confirmed.\n\nYou will receive your parcel within 1–2 days, Insha'Allah.\n\nTrack your order here:\n{track_order_link}",
+    body: "Thank you for reaching out to {shop_name}! Your order (Order ID: {invoice}) is now confirmed.\n\nDelivery takes 1-2 days inside Dhaka and 2-3 days outside Dhaka, Insha'Allah.\n\nTrack your order here:\n{track_order_link}",
   }),
   T({
     event: 'order_confirmed', channel: 'SMS', group: 'ORDER', name: 'Order confirmed',
     when: 'Sent by staff from an order (Message button).',
-    body: 'Dear {first_name}, your {shop_name} order #{invoice} is confirmed. You will get it in 1-2 days. Track: {track_order_link}',
+    body: 'Dear {first_name}, your {shop_name} order #{invoice} is confirmed. Delivery: 1-2 days in Dhaka, 2-3 days outside. Track: {track_order_link}',
   }),
   T({
     event: 'order_shipped', channel: 'EMAIL', group: 'ORDER', name: 'Order shipped',

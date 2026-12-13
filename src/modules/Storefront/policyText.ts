@@ -8,7 +8,7 @@
 //   - list item           1. numbered item
 //   > green note box      !> amber warning box      !! red important line
 //   ~ small grey text     ---  divider line
-//   | Inside Dhaka | ৳60 | Within 1 day |   (rows of boxes, like the delivery charges)
+//   | Inside Dhaka | ৳60 | 1–2 days |   (rows of boxes, like the delivery charges)
 //   **bold**   [link text](/track-order)   [call us](tel:+8801777152588)   [mail](mailto:a@b.com)
 //
 // Lines next to each other form one paragraph (each on its own line); an empty line starts a new one.

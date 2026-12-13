@@ -38,8 +38,8 @@ export const POLICY_DEFAULTS: Record<PolicySlug, PolicyContent> = {
 
 ## Delivery charge and time
 
-| Inside Dhaka | ৳60 | Within 1 day |
-| Outside Dhaka | ৳120 | 1–2 days |
+| Inside Dhaka | ৳60 | 1–2 days |
+| Outside Dhaka | ৳120 | 2–3 days |
 
 > Free delivery on orders of ৳1,000 or more, anywhere in Bangladesh.
 
