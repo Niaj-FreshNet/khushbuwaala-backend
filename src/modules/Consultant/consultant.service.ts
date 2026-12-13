@@ -127,6 +127,14 @@ const cardsOf = (slugs: string[], cat: Catalogue, sizes: number[] = []) =>
     return c ? [{ ...c, startSize: c.sizes.find((s) => s.size === sizes[i])?.id ?? null }] : [];
   });
 
+/** After the quick questions: a card opens on a size inside the visitor's budget, never above it. */
+const inBudget = <T extends { sizes: { id: string; price: number; isDefault?: boolean | null }[]; startSize?: string | null }>(cards: T[], budget: unknown) =>
+  cards.map((c) => {
+    if (typeof budget !== 'number' || c.sizes.some((s) => s.isDefault && s.price <= budget)) return c;
+    const fits = c.sizes.filter((s) => s.price <= budget).sort((x, y) => y.price - x.price)[0];
+    return fits ? { ...c, startSize: fits.id } : c;
+  });
+
 const blogsOf = (slugs: string[], cat: Catalogue) =>
   slugs.flatMap((slug) => cat.blogs.filter((b) => b.slug === slug).map((b) => ({ slug: b.slug, title: b.title, titleBn: b.titleBn })));
 
@@ -193,7 +201,7 @@ const quiz = async (req: Request) => {
   }
   return {
     chatId,
-    picks: [...picks.map((p) => card(p.item, p.reasons.slice(0, 3))), ...(set ? [giftCard(set, [{ en: 'A ready gift set', bn: 'উপহারের জন্য তৈরি সেট' }])] : [])],
+    picks: inBudget([...picks.map((p) => card(p.item, p.reasons.slice(0, 3))), ...(set ? [giftCard(set, [{ en: 'A ready gift set', bn: 'উপহারের জন্য তৈরি সেট' }])] : [])], budget),
     total: cat.items.length,
   };
 };
@@ -426,7 +434,7 @@ const mine = async (req: Request) => {
   return {
     chat: { id: chat.id, quiz: chat.quiz, updatedAt: chat.updatedAt },
     // what the quick questions found, for a visitor who left before chatting
-    picks: rows.length ? [] : cardsOf(chat.picks, cat),
+    picks: rows.length ? [] : inBudget(cardsOf(chat.picks, cat), (chat.quiz as { budget?: unknown } | null)?.budget),
     messages: rows.reverse().map((r) => ({
       id: r.id,
       role: r.role,
