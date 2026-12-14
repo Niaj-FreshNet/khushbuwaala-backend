@@ -140,3 +140,9 @@ Admin app lives in `D:\Projects\khushbuwaala\khushbuwaala-admin`. Tracking docs:
 - Routes: `PATCH /api/products/quick-cell-update` field `showStockPublicly` (true/false only); `PATCH /api/products/bulk-stock-visibility` `{productIds, showStockPublicly}` (ADMIN, SUPER_ADMIN).
 - Wording: storefront settings `preOrder` `{leadText: {en, bn}, leadDays}`. `leadDays` gives the Google feed's `availability_date`. The feed says `preorder` and the product page schema.org `PreOrder`: keep the two matching.
 - `scripts/backfill-public-stock.js` (dry run; `--apply`) writes `false` where the two fields are missing.
+
+## Order lists (2026-12-14)
+- `GET /order/get-all-orders` and `GET /sales/get-all-sales` both end in `src/modules/Order/orderList.ts` (`listOrders`): a lean read of the matching source and dates, then search, filters, sorting, counts and totals in `orderList.pure.ts` (tested in `tests/orderList.test.ts`), then the full rows of one page. It is done in code because Prisma on MongoDB cannot search inside JSON, and most website orders keep the customer's name and phone only in `shipping`.
+- Answer: `meta`, `summary` (the whole result; `totalProfit` and cost rows for SUPER_ADMIN only), `counts.status` and `counts.district` (each counted with all the other filters on), `data`.
+- `district` takes names separated by commas, `OUTSIDE_DHAKA` or `NONE`. Spellings are unified, and a missing district is read from the address when the list is made; nothing is written back.
+- If orders grow past roughly ten thousand in one request, store the searchable text on the order instead.

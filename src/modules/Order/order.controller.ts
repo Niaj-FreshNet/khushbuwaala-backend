@@ -80,6 +80,7 @@ const getAllOrders = catchAsync(async (req, res) => {
     message: 'Orders retrieved successfully',
     meta: result.meta,
     summary: result.summary,
+    counts: result.counts,
     data: result.data,
   });
 });

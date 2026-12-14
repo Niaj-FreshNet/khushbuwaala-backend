@@ -28,6 +28,7 @@ const getAllSales = catchAsync(async (req: Request, res: Response) => {
     message: 'All sales retrieved successfully',
     meta: result.meta,
     summary: result.summary,
+    counts: result.counts,
     data: result.data,
   });
 });

@@ -11,6 +11,7 @@ type TResponse<T> = {
         [key: string]: unknown;
     };
     summary?: unknown;
+    counts?: unknown;
     filters?: Record<string, unknown>;
     data?: T;
 };
@@ -22,6 +23,7 @@ const sendResponse = <T>(res: Response, data: TResponse<T>) => {
         message: data.message,
         meta: data.meta,
         summary: data.summary,
+        counts: data.counts,
         filters: data.filters,
         data: data.data,
     });

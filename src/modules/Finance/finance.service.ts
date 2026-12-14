@@ -746,6 +746,21 @@ export const summaryShareOf = (order: OrderMoneyInput) => {
     };
 };
 
+/**
+ * One order's net profit, as the lists show it: its cost rows, less a whole-order coupon. The coupon
+ * comes off only when it is not already inside the line prices (then the lines add up to more than the total).
+ */
+export const orderProfitOf = (order: OrderMoneyInput & { orderItemCosts?: { profit?: number | null }[] | null }): number => {
+    const rows = resolveOrderItemCosts(order);
+    const profit = rows.reduce((sum, r) => sum + (Number(r.profit) || 0), 0);
+    const status = String(order.status || '').toUpperCase();
+    const discount = Math.max(0, Number(order.discountAmount) || 0);
+    if (!discount || !rows.length || status === 'CANCELED' || status === 'RETURNED') return profit;
+    const lines = linesOf(order).reduce((sum, l) => sum + (Number(l.price) || 0) * (Number(l.quantity ?? l.qty) || 1), 0);
+    const total = lines - discount - (Number(order.exchangeCredit) || 0) + (Number(order.shippingCost) || 0);
+    return Math.abs(total - (Number(order.amount) || 0)) <= 1 ? profit - discount : profit;
+};
+
 export const FinanceServices = {
     upsertVariantPackagingCost,
     upsertComboPackagingCost,

@@ -5,15 +5,15 @@ import {
   OrderStatus,
   Prisma,
   SaleType,
-  type OrderItemCost,
 } from '@prisma/client';
 import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
 import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
 import { detectDistrict } from '../../utils/bdDistrict';
 import { asAddress } from '../../types/records';
+import { listOrders } from '../Order/orderList';
 import { generateInvoice } from '../../helpers/generateInvoice';
-import { FinanceServices, snapshotOrderCosts, summaryShareOf } from '../Finance/finance.service';
+import { FinanceServices, snapshotOrderCosts } from '../Finance/finance.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit } from '../../utils/orderStock';
 import { preOrderProductIds } from '../../utils/availability';
 import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
@@ -434,162 +434,19 @@ const createSale = async (
 // -------------------------------
 // Admin: Get all manual sales with summary logic
 // -------------------------------
+// Manual sales list. Search, filters, sorting and totals are shared with Orders (Order/orderList.ts).
 const getAllSales = async (queryParams: Record<string, unknown>, user?: AuthUser | null) => {
-  const { searchTerm, status, payment, method, source, platform, dateFrom, dateTo, productId, ...rest } = queryParams as {
-    searchTerm?: string;
-    status?: OrderStatus | string;
-    payment?: string;
-    method?: string;
-    source?: OrderSource | string;
-    platform?: string;
-    dateFrom?: string;
-    dateTo?: string;
-    productId?: string;
-  };
-
-  const queryBuilder = new PrismaQueryBuilder(rest, ['id', 'customer.name']);
-  const prismaQuery = queryBuilder
-    .buildWhere()
-    .buildSort()
-    .buildPagination()
-    .getQuery();
-
+  const { source, platform, saleType, customerId, salesmanId } = queryParams;
   const where: Prisma.OrderWhereInput = {
-    ...prismaQuery.where,
-    ...(isEnumValue(OrderSource, source) ? { orderSource: source } : { orderSource: { in: MANUAL_SOURCES } }),
+    orderSource: isEnumValue(OrderSource, source) ? source : { in: MANUAL_SOURCES },
+    ...(platform && platform !== 'ALL' ? { platform: { equals: String(platform), mode: 'insensitive' as const } } : {}),
+    ...(isEnumValue(SaleType, saleType) ? { saleType } : {}),
+    ...(customerId ? { customerId: String(customerId) } : {}),
+    ...(salesmanId ? { salesmanId: String(salesmanId) } : {}),
+    // A salesman only ever sees the sales they recorded.
+    ...(user?.role === 'SALESMAN' ? { salesmanId: user.id } : {}),
   };
-
-  // A salesman only ever sees the sales they recorded.
-  if (user?.role === 'SALESMAN') where.salesmanId = user.id;
-
-  if (isEnumValue(OrderStatus, status)) where.status = status;
-  if (payment === 'PAID') where.isPaid = true;
-  if (payment === 'DUE') where.isPaid = false;
-  if (method && method !== 'ALL') where.method = String(method);
-  if (platform && platform !== 'ALL') {
-    where.platform = { equals: platform, mode: 'insensitive' };
-  }
-
-  if (dateFrom || dateTo) {
-    // Bangladesh calendar days (the server runs in UTC; this used to be 06:00–06:00 Dhaka)
-    where.orderTime = {
-      ...(dateFrom ? { gte: dhakaDayStart(String(dateFrom)) } : {}),
-      ...(dateTo ? { lte: dhakaDayEnd(String(dateTo)) } : {}),
-    };
-  }
-
-  if (productId) {
-    where.productIds = { has: productId };
-  }
-
-  if (searchTerm && searchTerm.trim()) {
-    const s = searchTerm.trim().replace(/^#/, '');
-    // any phone format: 017…, 17…, +88017…
-    let digits = s.replace(/D/g, '');
-    if (digits.startsWith('880')) digits = digits.slice(3);
-    const phoneKeys = digits.length >= 4 ? [...new Set([digits, digits.replace(/^0+/, '')])].filter((d) => d.length >= 4) : [];
-    const words = s.split(/s+/).filter(Boolean);
-    where.OR = [
-      { invoice: { contains: s, mode: 'insensitive' } },
-      { name: { contains: s, mode: 'insensitive' } },
-      ...(words.length > 1 ? [{ AND: words.map((w) => ({ name: { contains: w, mode: 'insensitive' as const } })) }] : []),
-      { phone: { contains: s, mode: 'insensitive' } },
-      ...phoneKeys.map((d) => ({ phone: { contains: d } })),
-      { additionalNotes: { contains: s, mode: 'insensitive' } },
-      { address: { contains: s, mode: 'insensitive' } },
-      {
-        salesman: {
-          OR: [
-            { name: { contains: s, mode: 'insensitive' } },
-            { email: { contains: s, mode: 'insensitive' } },
-          ],
-        },
-      },
-    ];
-  }
-
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-
-  const orderIncludeConfig = {
-    customer: { select: { id: true, name: true, email: true, phone: true, address: true, imageUrl: true } },
-    salesman: { select: { id: true, name: true, imageUrl: true, email: true } },
-    orderItems: {
-      include: {
-        product: { select: { id: true, name: true, primaryImage: true } },
-        variant: true,
-      },
-    },
-  } satisfies Prisma.OrderInclude;
-
-  // ✅ Fetch both paginated data AND unpaginated dataset using the exact same `where` filters for accurate summaries
-  const [orders, allFilteredSales, meta] = await Promise.all([
-    prisma.order.findMany({
-      ...prismaQuery,
-      where,
-      include: orderIncludeConfig,
-    }),
-    prisma.order.findMany({
-      where,
-      include: { orderItems: true },
-    }),
-    queryBuilder.getPaginationMeta(() => prisma.order.count({ where })),
-  ]);
-
-  // Cost snapshots per sale (one per line), read separately
-  const costsByOrder = new Map<string, OrderItemCost[]>();
-  if (isSuperAdmin && orders.length > 0) {
-    const allItemCosts = await prisma.orderItemCost.findMany({
-      where: { orderId: { in: orders.map((o) => o.id) } },
-    });
-    for (const order of orders) {
-      const unique = new Map<string, OrderItemCost>();
-      allItemCosts.filter((c) => c.orderId === order.id).forEach((c) => unique.set(c.cartItemId || c.id, c));
-      costsByOrder.set(order.id, Array.from(unique.values()));
-    }
-  }
-
-  // ── Professional Summary Metrics Calculation ──
-  const totalCount = allFilteredSales.length;
-  let totalValidCount = 0;
-  let totalCodAmount = 0;
-  let totalBillAmount = 0;
-  let totalRcvAmount = 0;
-  let paidCount = 0;
-  let dueCount = 0;
-
-  allFilteredSales.forEach((order) => {
-    const financials = FinanceServices.calculateOrderFinancials(order);
-    if (!financials.isCanceledOrReturned) {
-      totalValidCount += Number(financials.isValidOrderCount);
-      totalCodAmount += Number(order.amount);
-      totalBillAmount += Number(financials.productBill);
-      if (financials.isPaid) paidCount++;
-      else dueCount++;
-    }
-    totalRcvAmount += Number(financials.netReceivable);
-  });
-
-  const summary = { totalCount, totalValidCount, totalCodAmount, totalBillAmount, totalRcvAmount, paidCount, dueCount };
-
-  const normalizedSales = orders.map((order) => {
-    const customerData = order.customer || {
-      id: null,
-      name: order.name || null,
-      phone: order.phone || null,
-      email: order.email || null,
-      address: order.address || null,
-      imageUrl: null,
-    };
-    return {
-      ...order,
-      customer: customerData,
-      // Canceled → profit 0, Returned → -courier charge (same rule as orders)
-      ...(isSuperAdmin ? { orderItemCosts: FinanceServices.resolveOrderItemCosts({ ...order, orderItemCosts: costsByOrder.get(order.id) ?? [] }) } : {}),
-      summaryShare: summaryShareOf(order),
-    };
-  });
-
-  return { meta, summary, data: normalizedSales };
+  return listOrders(where, queryParams, user);
 };
 
 // -------------------------------

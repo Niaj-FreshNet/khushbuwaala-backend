@@ -1,13 +1,13 @@
 import { prisma } from '../../../prisma/client';
 import AppError from '../../errors/AppError';
-import { dhakaDayEnd, dhakaDayStart } from '../../utils/dhakaTime';
 import httpStatus from 'http-status';
 import { PrismaQueryBuilder } from '../../builder/QueryBuilder';
-import { OrderSource, OrderStatus, Prisma, SaleType, type OrderItemCost } from '@prisma/client';
+import { OrderSource, OrderStatus, Prisma, SaleType } from '@prisma/client';
 import { undoExchange } from '../Sales/exchange.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit, cancelAbandonedCheckout } from '../../utils/orderStock';
 import { preOrderProductIds } from '../../utils/availability';
 import { priceWebsiteOrder } from './orderPricing';
+import { listOrders } from './orderList';
 import { generateInvoice } from '../../helpers/generateInvoice';
 import { DiscountServices } from '../Discount/discount.service';
 import { DashboardType, UpdateOrderPayload } from './order.interface';
@@ -15,7 +15,7 @@ import { subDays, startOfDay, endOfDay, startOfMonth, format, startOfWeek, endOf
 import { toZonedTime, fromZonedTime } from "date-fns-tz";
 import { sendOrderNotificationToAdmin } from '../../helpers/emailSender/emails';
 import { onOrderPlaced, onOrderStatus } from '../Messaging/messaging.service';
-import { calculateOrderFinancials, FinanceServices, snapshotOrderCosts, summaryShareOf } from '../Finance/finance.service';
+import { calculateOrderFinancials, FinanceServices, snapshotOrderCosts } from '../Finance/finance.service';
 import { parseOrderStatus, parseReturnCharge } from '../../utils/returnCharge';
 import { isEnumValue } from '../../utils/enumValue';
 import type { AuthUser } from '../../types';
@@ -31,18 +31,6 @@ export const CHECKOUT_PHONE_ERROR = 'Please enter a valid 11-digit mobile number
 export const CHECKOUT_BILLING_PHONE_ERROR = 'The billing mobile number is not valid. Use an 11-digit number (01XXXXXXXXX) or leave it empty.';
 
 
-const orderListInclude = {
-  customer: {
-    select: { id: true, name: true, email: true, phone: true, address: true, imageUrl: true },
-  },
-  orderItems: {
-    include: {
-      product: { select: { id: true, name: true, primaryImage: true } },
-      variant: true,
-    },
-  },
-} satisfies Prisma.OrderInclude;
-
 /** The customer to show: the linked account, else the name/phone typed on the order */
 const customerOf = (order: { customer?: object | null; name?: string | null; phone?: string | null; email?: string | null; address?: string | null }) =>
   order.customer ?? {
@@ -54,122 +42,18 @@ const customerOf = (order: { customer?: object | null; name?: string | null; pho
     imageUrl: null,
   };
 
+// Admin list: website orders, or everything. Search, filters, sorting and totals live in orderList.ts.
 const getAllOrders = async (queryParams: Record<string, unknown>, user?: AuthUser | null) => {
-  const { searchTerm, status, payment, method, dateFrom, dateTo, productId, ...rest } = queryParams;
-
-  const queryBuilder = new PrismaQueryBuilder(rest, ['id', 'customer.name']);
-  const prismaQuery = queryBuilder
-    .buildWhere()
-    .buildSort()
-    .buildPagination()
-    .getQuery();
-
-  const where: Prisma.OrderWhereInput = { ...prismaQuery.where };
-
-  if (searchTerm) {
-    const s = String(searchTerm).trim().replace(/^#/, '');
-    const orList = Array.isArray(where.OR) ? where.OR : [];
-    // a phone typed with +880, a missing leading 0, spaces or dashes still finds the order
-    let digits = s.replace(/\D/g, '');
-    if (digits.startsWith('880')) digits = digits.slice(3);
-    const phoneKeys = digits.length >= 4 ? [...new Set([digits, digits.replace(/^0+/, '')])].filter((d) => d.length >= 4) : [];
-    // "rahim uddin" finds "Md Rahim Uddin": every typed word must be in the name
-    const words = s.split(/\s+/).filter(Boolean);
-    const asNumber = /^\d+$/.test(s) ? Number(s) : null;
-    where.OR = [
-      ...orList,
-      { invoice: { contains: s, mode: "insensitive" } },
-      { name: { contains: s, mode: "insensitive" } },
-      ...(words.length > 1 ? [{ AND: words.map((w) => ({ name: { contains: w, mode: "insensitive" as const } })) }] : []),
-      { email: { contains: s, mode: "insensitive" } },
-      { phone: { contains: s, mode: "insensitive" } },
-      ...phoneKeys.map((d) => ({ phone: { contains: d } })),
-      { address: { contains: s, mode: "insensitive" } },
-      { additionalNotes: { contains: s, mode: "insensitive" } },
-      { trackingCode: { contains: s, mode: "insensitive" } },
-      ...(asNumber !== null && Number.isSafeInteger(asNumber) ? [{ consignmentId: asNumber }] : []),
-      { method: { contains: s, mode: "insensitive" } },
-    ];
-  }
-
-  // an unknown status used to reach Prisma and fail the whole list
-  if (isEnumValue(OrderStatus, status)) where.status = status;
-  if (payment === "PAID") where.isPaid = true;
-  if (payment === "DUE") where.isPaid = false;
-  if (method) where.method = String(method);
-
-  if (dateFrom || dateTo) {
-    // Bangladesh calendar days (the server runs in UTC; this used to be 06:00–06:00 Dhaka)
-    where.orderTime = {
-      ...(dateFrom ? { gte: dhakaDayStart(String(dateFrom)) } : {}),
-      ...(dateTo ? { lte: dhakaDayEnd(String(dateTo)) } : {}),
-    };
-  }
-
-  if (productId) {
-    where.productIds = { has: String(productId) };
-  }
-
-  // 🔒 Cost and profit only for the Super Admin
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-
-  // 1️⃣ Fetch paginated orders and unpaginated filtered dataset for summary simultaneously
-  const [orders, allFilteredOrders, meta] = await Promise.all([
-    prisma.order.findMany({
-      ...prismaQuery,
-      where,
-      include: orderListInclude,
-    }),
-    prisma.order.findMany({
-      where,
-      include: { orderItems: true },
-    }),
-    queryBuilder.getPaginationMeta(() => prisma.order.count({ where })),
-  ]);
-
-  // Cost snapshots are read separately (Prisma's MongoDB relation filter is unreliable for them)
-  const costsByOrder = new Map<string, OrderItemCost[]>();
-  if (isSuperAdmin && orders.length > 0) {
-    const allItemCosts = await prisma.orderItemCost.findMany({
-      where: { orderId: { in: orders.map((o) => o.id) } },
-    });
-    for (const c of allItemCosts) costsByOrder.set(c.orderId, [...(costsByOrder.get(c.orderId) ?? []), c]);
-  }
-
-  const totalCount = allFilteredOrders.length;
-  let totalValidCount = 0;
-  let totalCodAmount = 0;
-  let totalBillAmount = 0;
-  let totalRcvAmount = 0;
-  let paidCount = 0;
-  let dueCount = 0;
-
-  allFilteredOrders.forEach((order) => {
-    const financials = FinanceServices.calculateOrderFinancials(order); // ✅ Using Finance Logic
-    if (!financials.isCanceledOrReturned) {
-      totalValidCount += Number(financials.isValidOrderCount);
-      totalCodAmount += Number(order.amount);
-      totalBillAmount += Number(financials.productBill);
-      if (financials.isPaid) paidCount++;
-      else dueCount++;
-    }
-    totalRcvAmount += Number(financials.netReceivable);
-  });
-
-  const summary = { totalCount, totalValidCount, totalCodAmount, totalBillAmount, totalRcvAmount, paidCount, dueCount };
-
-  // Profit per order: the same rule as Finance and the sales list (courier returns = collected − fee).
-  // Orders used an older rule (cancelled 0, returned −estimated fee) and could disagree with Finance.
-  const normalizedOrders = orders.map((order) => ({
-    ...order,
-    customer: customerOf(order),
-    orderItemCosts: isSuperAdmin ? FinanceServices.resolveOrderItemCosts({ ...order, orderItemCosts: costsByOrder.get(order.id) ?? [] }) : [],
-    summaryShare: summaryShareOf(order),
-  }));
-
-  return { meta, summary, data: normalizedOrders };
+  const { orderSource, saleType, customerId, salesmanId, isPaid } = queryParams;
+  const where: Prisma.OrderWhereInput = {
+    ...(isEnumValue(OrderSource, orderSource) ? { orderSource } : {}),
+    ...(isEnumValue(SaleType, saleType) ? { saleType } : {}),
+    ...(customerId ? { customerId: String(customerId) } : {}),
+    ...(salesmanId ? { salesmanId: String(salesmanId) } : {}),
+    ...(isPaid === 'true' || isPaid === 'false' ? { isPaid: isPaid === 'true' } : {}),
+  };
+  return listOrders(where, queryParams, user);
 };
-
 
 const getOrderById = async (idOrInvoice: string, user?: AuthUser | null) => {
   const param = String(idOrInvoice || "").trim();
