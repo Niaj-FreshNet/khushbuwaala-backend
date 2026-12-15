@@ -6,6 +6,7 @@ import { OrderSource, OrderStatus, Prisma, SaleType } from '@prisma/client';
 import { undoExchange } from '../Sales/exchange.service';
 import { syncStockForStatusChange, returnStockBeforeDelete, rebalanceStockForItemEdit, cancelAbandonedCheckout } from '../../utils/orderStock';
 import { preOrderProductIds } from '../../utils/availability';
+import { matchCartRows } from '../../utils/cartLineMatch';
 import { priceWebsiteOrder } from './orderPricing';
 import { listOrders } from './orderList';
 import { generateInvoice } from '../../helpers/generateInvoice';
@@ -186,8 +187,10 @@ const createOrderWithCartItems = async (payload: {
   }
 
   // 2️⃣ Resolve quantities and prices strictly from frontend payload with DB fallback
-  const cartItems = items && items.length > 0 ? items.map((it) => {
-    const dbItem = dbCartItems.find((ci) => String(ci.id) === String(it.cartItemId) || ci.productId === it.productId);
+  // each cart row goes to one line only (two sizes of one perfume used to share a row: order 200636)
+  const matchedRows = items && items.length > 0 ? matchCartRows(items, dbCartItems) : [];
+  const cartItems = items && items.length > 0 ? items.map((it, idx) => {
+    const dbItem = matchedRows[idx];
 
     const resolvedQty = Math.max(1, Math.floor(Number(it.quantity || dbItem?.quantity || 1)));
     const resolvedPrice = Number(it.price ?? dbItem?.price ?? 0);
@@ -195,7 +198,8 @@ const createOrderWithCartItems = async (payload: {
     const unitDiscount = Math.max(0, resolvedOriginalPrice - resolvedPrice);
 
     return {
-      id: dbItem?.id || it.cartItemId || "",
+      // only a row read above (a bare id from the browser could belong to another order); none = new row
+      id: dbItem?.id || "",
       productId: String(it.productId || dbItem?.productId || ""),
       variantId: it.variantId || dbItem?.variantId || null,
       size: dbItem?.size || dbItem?.variant?.size || null,
@@ -362,22 +366,27 @@ const createOrderWithCartItems = async (payload: {
         },
       });
 
-      // Update CartItems to ORDERED
+      // Update CartItems to ORDERED. Size fields too: the row must say what this line is.
+      // A line with no cart row of its own gets a new row, so every line shows on the order.
       await Promise.all(
-        cartItems.map((item) =>
-          tx.cartItem.update({
-            where: { id: item.id },
-            data: {
-              orderId: newOrder.id,
-              status: 'ORDERED',
-              quantity: item.quantity,
-              price: Number(item.price),
-              originalPrice: Number(item.originalPrice),
-              discount: Number(item.discount),
-              isPreOrder: onPreOrder.has(item.productId),
-            },
-          })
-        )
+        cartItems.map((item) => {
+          const data = {
+            orderId: newOrder.id,
+            status: 'ORDERED' as const,
+            productId: item.productId,
+            variantId: item.variantId || null,
+            size: item.size ?? null,
+            unit: item.unit ?? null,
+            quantity: item.quantity,
+            price: Number(item.price),
+            originalPrice: Number(item.originalPrice),
+            discount: Number(item.discount),
+            isPreOrder: onPreOrder.has(item.productId),
+          };
+          return item.id
+            ? tx.cartItem.update({ where: { id: item.id }, data })
+            : tx.cartItem.create({ data });
+        })
       );
 
       // Decrement product inventory and create stock logs concurrently in parallel
