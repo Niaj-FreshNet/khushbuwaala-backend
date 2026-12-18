@@ -99,6 +99,8 @@ const createSale = async (
     } | null;
     // Items the customer brings back from earlier orders (see exchange.pure.ts)
     exchange?: ExchangeRequest[];
+    // the customer would not give a mobile number (counted; plan Phase 1)
+    phoneRefused?: boolean;
   },
   userId?: string | null
 ) => {
@@ -121,6 +123,14 @@ const createSale = async (
   // Accept both naming styles so no caller silently loses data.
   const shippingCost = payload.shippingCost ?? payload.deliveryCharge;
   const discountAmount = payload.discountAmount ?? payload.discount;
+
+  // Every showroom/manual sale carries the customer's number, or says they would not give one
+  // (owner's rule 2026-12-19: one customer record per person, KHUSHBUWAALA_CUSTOMER_JOURNEY_PLAN.md).
+  const phoneRefused = payload.phoneRefused === true;
+  const phoneDigits = String(customerInfo?.phone ?? '').replace(/\D/g, '');
+  if ((orderSource ?? OrderSource.SHOWROOM) !== OrderSource.WHOLESALE && phoneDigits.length < 7 && !phoneRefused) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Enter the customer's mobile number, or tick 'Customer would not give a number'");
+  }
 
   // Staff type the full address; the district is read from it unless they picked one.
   const saleDistrict = customerInfo?.district?.trim() || detectDistrict(customerInfo?.address) || null;
@@ -297,6 +307,7 @@ const createSale = async (
           phone: customerInfo?.phone || null,
           email: customerInfo?.email || null,
           address: customerInfo?.address || null,
+          ...(phoneRefused && phoneDigits.length < 7 ? { phoneRefused: true } : {}),
           shipping: {
             name: customerInfo?.name || null,
             phone: customerInfo?.phone || null,

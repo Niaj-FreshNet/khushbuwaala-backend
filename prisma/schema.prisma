@@ -390,6 +390,9 @@ model Order {
   deliveryCharge Float?  @default(0)
   courierStatus  String?
 
+  // Showroom/manual sale saved without a phone because the customer would not give one (counted)
+  phoneRefused Boolean?
+
   // true once this order's stock has been put back (canceled/returned). See utils/orderStock.ts
   stockReturned Boolean @default(false)
 
@@ -1472,4 +1475,91 @@ model HomeVisit {
   @@index([phone])
   @@index([status])
   @@map("home_visits")
+}
+
+// ============================================================
+// 👥 CUSTOMERS (modules/Customer): one record per person
+// ============================================================
+
+// One person, found by their cleaned mobile number (`key` = 8801XXXXXXXXX), or by their account
+// when it has no phone (`key` = "u:<userId>"). Rebuilt from orders and accounts by
+// customer.service rebuildProfiles(); only the staff fields below are ever typed by people.
+// Unique `key`: index `key_1` is made at start-up (ensureCustomerIndexes), not by db push.
+model CustomerProfile {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  ref        String?
+  key        String
+  phones     String[] // every number of this person (the key's number first; others come from merges)
+  userIds    String[] // linked shop accounts
+  mergedInto String?  @db.ObjectId // set on a profile merged into another one (kept for history)
+
+  // worked out from orders and accounts on every rebuild
+  name           String?
+  email          String?
+  district       String?
+  address        String?
+  orders         Int       @default(0) // delivered/completed orders
+  spent          Float     @default(0) // total of those orders
+  orders12m      Int       @default(0)
+  spent12m       Float     @default(0)
+  openOrders     Int       @default(0) // pending / processing / shipped
+  canceled       Int       @default(0)
+  returned       Int       @default(0)
+  firstOrderAt   DateTime?
+  lastOrderAt    DateTime? // last delivered/completed order
+  lastActivityAt DateTime? // last order of any status, or the account's creation
+  accountSince   DateTime?
+  channels       String[] // WEBSITE / SHOWROOM / MANUAL / WHOLESALE (delivered orders)
+  favourites     Json? // [{productId, name, count}] most bought first
+  sizes          Json? // [{size: "6 ml", count}]
+  orderIds       String[] // every order of this person, newest first (any status)
+  productIds     String[] // every product bought (delivered/completed)
+  stage          String    @default("NO_ORDER")
+  statsHash      String?
+  statsAt        DateTime?
+
+  // typed by staff
+  vip      Boolean   @default(false) // marked VIP by staff (spending can make someone VIP too)
+  tags     String[]
+  birthday DateTime? // with the year when known (age group, plan section 9)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stage])
+  @@index([lastOrderAt])
+  @@map("customer_profiles")
+}
+
+model CustomerNote {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  profileId String   @db.ObjectId
+  text      String
+  byId      String?  @db.ObjectId
+  byName    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profileId])
+  @@map("customer_notes")
+}
+
+model CustomerFollowUp {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  profileId  String    @db.ObjectId
+  dueAt      DateTime
+  reason     String
+  status     String    @default("OPEN") // OPEN | DONE | CANCELED
+  outcome    String?
+  doneAt     DateTime?
+  doneById   String?   @db.ObjectId
+  doneByName String?
+  byId       String?   @db.ObjectId
+  byName     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([profileId])
+  @@index([status, dueAt])
+  @@map("customer_follow_ups")
 }

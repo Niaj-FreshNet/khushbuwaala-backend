@@ -24,6 +24,7 @@ import { FinanceRoutes } from '../modules/Finance/finance.routes';
 import { InvestorRoutes } from '../modules/Investor/investor.routes';
 import { DiscoveryRoutes } from '../modules/Discovery/discovery.routes';
 import { WishlistRoutes } from '../modules/Wishlist/wishlist.routes';
+import { CustomerRoutes } from '../modules/Customer/customer.routes';
 import { StorefrontRoutes } from '../modules/Storefront/storefront.routes';
 import { AiRoutes } from '../modules/Ai/ai.routes';
 import { ScentReviewRoutes } from '../modules/ScentReview/scentReview.routes';
@@ -126,6 +127,10 @@ const moduleRoutes = [
   {
     path: '/wishlist',
     route: WishlistRoutes,
+  },
+  {
+    path: '/customers',
+    route: CustomerRoutes,
   },
   {
     path: '/storefront',

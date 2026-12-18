@@ -9,6 +9,7 @@ import { startDgepayRecheckSchedule } from './modules/Checkout/dgepayVerify';
 import { startMessageSender } from './modules/Messaging/messaging.service';
 import { startProductStudioRunner } from './modules/ProductStudio/productStudio.service';
 import { ensureRefCounters } from './utils/shortRef';
+import { ensureCustomerIndexes, startCustomerSchedule } from './modules/Customer/customer.service';
 
 let server: Server;
 
@@ -26,6 +27,8 @@ async function main() {
       startMessageSender(); // customer messages: the outbox is sent every minute (production only)
       startProductStudioRunner(); // AI product studio: researches queued product names one at a time (production only)
       ensureRefCounters().catch((e) => console.error('[refs] counters', e)); // short record numbers start at 100001
+      ensureCustomerIndexes().catch((e) => console.error('[customers] indexes', e)); // one record per person (unique key)
+      startCustomerSchedule(); // customer records rebuilt from orders every 10 min (production only)
     });
   } catch (error) {
     console.error('❌ Failed to connect to the database', error);
