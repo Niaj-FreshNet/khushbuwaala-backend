@@ -146,3 +146,10 @@ Admin app lives in `D:\Projects\khushbuwaala\khushbuwaala-admin`. Tracking docs:
 - Answer: `meta`, `summary` (the whole result; `totalProfit` and cost rows for SUPER_ADMIN only), `counts.status` and `counts.district` (each counted with all the other filters on), `data`.
 - `district` takes names separated by commas, `OUTSIDE_DHAKA` or `NONE`. Spellings are unified, and a missing district is read from the address when the list is made; nothing is written back.
 - If orders grow past roughly ten thousand in one request, store the searchable text on the order instead.
+
+## Customers: one record per person (Phase 1 of the customer journey plan, 2026-12-19)
+- `modules/Customer`: `CustomerProfile` (`customer_profiles`) keyed by the cleaned mobile number (`bdPhone`, `8801XXXXXXXXX`), or `u:<userId>` for an account with no phone. Orders are never changed: the records are worked out again from all orders (phone from `shipping.phone`, else `order.phone`) and USER accounts by `rebuildProfiles` every 10 minutes in production (30 s after start; `CUSTOMERS_REBUILD=0` stops it) and by `ensureFresh` (2 minutes) on reads. A hash skips unchanged records. Rules (stages, favourites, sizes, age group, tags, birthday) in `customer.pure.ts`, tested in `tests/customer.test.ts`; the owner's stage numbers are `STAGE_RULES`.
+- Staff-owned fields survive rebuilds: `vip`, `tags`, `birthday`, notes (`CustomerNote`), follow-ups (`CustomerFollowUp`). Merge (`POST /:id/merge`, Super Admin) moves phones, accounts, notes and follow-ups onto one record and marks the other MERGED; orders stay as they are.
+- Indexes are created at start with `createIndexes` (`ensureCustomerIndexes`), not `prisma db push`.
+- Routes `/api/customers` (ADMIN, SUPER_ADMIN; `lookup/:phone` also SALESMAN). Order lists add `customerProfile` (stage badge) to each row on the page. `create-sale` asks for a phone on every non-wholesale sale unless `phoneRefused: true` (stored on the order).
+- Dry run on live data: build the branch in a separate folder on the server (own copy of node_modules, own `prisma generate`) and run `rebuildProfiles({dryRun:true})`; it writes nothing.
