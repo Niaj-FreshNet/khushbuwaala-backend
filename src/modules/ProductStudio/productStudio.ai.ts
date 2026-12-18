@@ -6,7 +6,7 @@ import httpStatus from 'http-status';
 import AppError from '../../errors/AppError';
 import { CHAT_MODELS, costUsd } from '../Ai/ai.chat.pure';
 import { ACCORDS, FAMILIES, OCCASIONS, SEASONS, TIMES } from '../ScentReview/scentReview.vocab';
-import { STUDIO_LIMITS, normUrl, nameSimilarity } from './productStudio.pure';
+import { CATEGORY_RULES, STUDIO_LIMITS, normUrl, nameSimilarity } from './productStudio.pure';
 
 const DEFAULT_MODEL = 'claude-opus-5-5';
 export const studioModel = () => {
@@ -35,7 +35,7 @@ Character scales 1-5: sweetness (1 not sweet … 5 dessert-sweet), freshness (1 
 };
 
 const RULES = `You research products for Khushbuwaala Perfumes, a fragrance shop in Dhaka, Bangladesh (since 2020; the team has 8+ years in fragrance).
-The shop sells: inspired perfume oils (attar versions of famous perfumes), Arabian / oriental attars, artificial oud, natural attar oils, brand (designer and niche) perfumes and decants, its own inspired perfumes, perfume bottles and packaging, combo packs, bakhoor and burners, humidifiers / diffusers and other fragrance accessories.
+The shop sells: inspired perfume oils (attar versions of famous perfumes), Arabian / oriental, floral, musk and oud attars (most are blends, not natural), natural attars, brand attars in the maker's sealed bottle, brand (Arabian, designer and niche) perfumes and decants, perfume bottles and accessories, combo packs, bakhoor and burners.
 Staff will create the product from your research and the owner approves the scent facts. Customers rely on them, so they must be TRUE. Your job is to find facts, not to sell.
 
 How to work:
@@ -51,6 +51,8 @@ How to work:
 10. sources: only pages you actually saw in search results or fetched, with the exact URL. Say what each one gave you.
 11. confidence: HIGH only if at least two independent sources (one of them the maker or a perfume database) agree on the notes; MEDIUM if one good source; LOW otherwise.
 12. For accessories (bottles, burners, humidifiers, packaging) set productType=ACCESSORY, skip the scent part, and describe only verifiable product facts (material, size, use).
+13. category: give exactly one of the category names in the list you are given. If staff already chose one, keep it, and add a CHECK flag if the rules below say otherwise.
+${CATEGORY_RULES}
 When done, call submit_product_research exactly once. Write the summary, flags and questions in plain, simple English.`;
 
 export const RESEARCH_TOOL: Anthropic.Tool = {

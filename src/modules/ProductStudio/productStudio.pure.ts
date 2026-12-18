@@ -266,6 +266,41 @@ export const claimProblems = (text: string, kind: Kind | null): string[] => {
   return p;
 };
 
+// ------------------------------------------------------------------ category (owner's rule, 2026-12-19)
+
+/**
+ * How a product gets its ONE category: by what kind of product it is (KHUSHBUWAALA_CATEGORY_PLAN.md,
+ * approved by the owner 2026-12-19). Smell family, notes, gender and brand are filters, never the
+ * category. Names are the admin's category names; a category not created yet is skipped by the AI.
+ */
+export const CATEGORY_RULES = `Choose the category with these questions, in this order; stop at the first yes:
+1. More than one product sold together (set, combo, sample pack)? -> GIFTS AND PACKAGES
+2. Not worn on skin: empty bottle, roll-on, atomizer, funnel? -> ACCESSORIES. Bakhoor tablets, oud chips, incense? -> BAKHOOR. Burner? -> BURNERS.
+3. A spray (alcohol perfume) in the brand's own bottle? -> ARABIAN PERFUMES (Middle East houses: Lattafa, Armaf, Afnan, Rasasi, Khadlaj, Ahmed Al Maghribi, French Avenue...), DESIGNER PERFUMES (Dior, Chanel, Versace, YSL, Armani...), NICHE PERFUMES (Creed, Xerjoff, Parfums de Marly, Initio...).
+4. An attar or perfume oil in the MAKER'S OWN SEALED bottle (ASQ / Abdul Samad Al Qurashi, Oud Elite, Al Haramain, Ajmal, Swiss Arabian, Surrati, Al Rehab roll-ons, Naseem...)? -> BRAND ATTAR. The same oil poured into the shop's own 3/6/12 ml bottles is NOT a brand attar: go on, and put the maker in "brand".
+5. An oil made to smell like a named perfume? -> INSPIRED PERFUME OIL
+6. 100% natural (only distilled or extracted plant, wood or resin; no aroma chemicals), confirmed by the supplier or the owner's note? -> NATURAL ATTAR. Never guess this: most floral oils, all musks and almost all oud oils are blends. Never use the word "organic".
+7. Main smell oud? -> OUD ATTAR. Musk or kasturi? -> MUSK ATTAR (kasturi is synthetic musk; never claim real deer musk). One flower (kathgolap, hasna hena, beli, bokul, rose, lotus, jasmine, rajanigandha)? -> FLORAL ATTAR
+8. Anything else (mukhallat, amber, Arabian or Indian blends) -> ORIENTAL ATTAR`;
+
+const catIs = (name: string | null | undefined, want: string) => (name ?? '').trim().toUpperCase() === want;
+
+/** Plain checks of a chosen category against what the research found. Each one is a CHECK for staff. */
+export const categoryProblems = (categoryName: string | null, kind: Kind, productType: ProductType, text: string): string[] => {
+  if (!categoryName) return [];
+  const p: string[] = [];
+  const name = categoryName.trim().toUpperCase();
+  if (kind === 'INSPIRED' && name !== 'INSPIRED PERFUME OIL') p.push('This looks like an inspired oil: inspired oils go in INSPIRED PERFUME OIL.');
+  if (name === 'INSPIRED PERFUME OIL' && kind !== 'INSPIRED') p.push('INSPIRED PERFUME OIL is only for oils made to smell like a named perfume. Is it one?');
+  if (name === 'NATURAL ATTAR') p.push('NATURAL ATTAR only if the supplier confirms it is 100% natural, with no aroma chemicals.');
+  if (kind === 'GIFT' && name !== 'GIFTS AND PACKAGES') p.push('Sets and combos go in GIFTS AND PACKAGES.');
+  if (productType === 'ACCESSORY' && !/ACCESSOR|BAKHOOR|BURNER|GIFT/.test(name)) p.push('This is not worn on skin: use ACCESSORIES (or bakhoor / burners).');
+  if (productType === 'FRAGRANCE' && catIs(categoryName, 'ACCESSORIES')) p.push('ACCESSORIES is for bottles and tools, not for a fragrance.');
+  if (name === 'BRAND ATTAR') p.push("BRAND ATTAR only if we sell it in the maker's own sealed bottle. Poured into our bottles, it goes by smell (oud, musk, floral...).");
+  if (/\borganic\b/.test(plainText(text).toLowerCase())) p.push('It says "organic". We have no organic certificate: remove the word.');
+  return p;
+};
+
 // ------------------------------------------------------------------ the AI's answer
 
 export type CategoryRef = { id: string; name: string };
@@ -383,6 +418,7 @@ export const checkResearch = (
   const suggested = matchCategory(r.category, ctx.categories);
   const category = chosen ?? suggested;
   if (!category) flags.push({ level: 'CHECK', text: 'Choose the category.' });
+  categoryProblems(category?.name ?? null, kind, productType, description).forEach((text) => flags.push({ level: 'CHECK', text: `Category: ${text}` }));
 
   return {
     productType,

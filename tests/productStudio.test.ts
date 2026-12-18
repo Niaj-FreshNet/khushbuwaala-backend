@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
   capConfidence,
   checkResearch,
+  categoryProblems,
+  CATEGORY_RULES,
   checkSources,
   claimProblems,
   cleanHtml,
@@ -149,4 +151,23 @@ test('create: staff cannot publish or approve; duplicate sizes and bad "was" pri
   const owner = createProblems({ ...input, variants: [{ size: 6, unit: 'ML', price: 500 }] }, { isSuperAdmin: true, productType: 'FRAGRANCE' });
   assert.deepEqual(owner.problems, []);
   assert.ok(owner.decision);
+});
+
+test('category: owner rule (2026-12-19) checks the chosen category', () => {
+  assert.ok(categoryProblems('ORIENTAL ATTAR', 'INSPIRED', 'FRAGRANCE', '<p>x</p>').some((t) => t.includes('INSPIRED PERFUME OIL')));
+  assert.deepEqual(categoryProblems('INSPIRED PERFUME OIL', 'INSPIRED', 'FRAGRANCE', '<p>Inspired by Hawas Ice.</p>'), []);
+  assert.ok(categoryProblems('INSPIRED PERFUME OIL', 'ARABIAN', 'FRAGRANCE', '').length === 1);
+  assert.ok(categoryProblems('NATURAL ATTAR', 'NATURAL', 'FRAGRANCE', '').some((t) => t.includes('100% natural')));
+  assert.ok(categoryProblems('BRAND ATTAR', 'ARABIAN', 'FRAGRANCE', '').some((t) => t.includes('sealed bottle')));
+  assert.ok(categoryProblems('FLORAL ATTAR', 'GIFT', 'FRAGRANCE', '').some((t) => t.includes('GIFTS AND PACKAGES')));
+  assert.ok(categoryProblems('MUSK ATTAR', 'OTHER', 'ACCESSORY', '').some((t) => t.includes('ACCESSORIES')));
+  assert.ok(categoryProblems('ACCESSORIES', 'OTHER', 'FRAGRANCE', '').length === 1);
+  assert.deepEqual(categoryProblems('ACCESSORIES', 'OTHER', 'ACCESSORY', ''), []);
+  assert.ok(categoryProblems('FLORAL ATTAR', 'LOCAL', 'FRAGRANCE', '<p>Pure organic kathgolap.</p>').some((t) => t.includes('organic')));
+  assert.deepEqual(categoryProblems(null, 'INSPIRED', 'FRAGRANCE', ''), []);
+  for (const name of ['FLORAL ATTAR', 'MUSK ATTAR', 'OUD ATTAR', 'NATURAL ATTAR', 'BRAND ATTAR', 'ARABIAN PERFUMES', 'GIFTS AND PACKAGES']) assert.ok(CATEGORY_RULES.includes(name));
+  // the flag reaches the research
+  const seen = new Set([normUrl('https://www.fragrantica.com/perfume/Rasasi/Hawas-Ice-89050.html')!]);
+  const r = checkResearch(aiAnswer(), { seenUrls: seen, categories: [{ id: 'c2', name: 'OUD ATTAR' }], typedName: 'hawas ice', chosenCategoryId: 'c2' });
+  assert.ok(r.flags.some((fl) => fl.text.startsWith('Category:') && fl.text.includes('INSPIRED PERFUME OIL')));
 });
