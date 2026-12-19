@@ -166,6 +166,14 @@ test('category: owner rule (2026-12-19) checks the chosen category', () => {
   assert.ok(categoryProblems('FLORAL ATTAR', 'LOCAL', 'FRAGRANCE', '<p>Pure organic kathgolap.</p>').some((t) => t.includes('organic')));
   assert.deepEqual(categoryProblems(null, 'INSPIRED', 'FRAGRANCE', ''), []);
   for (const name of ['FLORAL ATTAR', 'MUSK ATTAR', 'OUD ATTAR', 'NATURAL ATTAR', 'BRAND ATTAR', 'ARABIAN PERFUMES', 'GIFTS AND PACKAGES']) assert.ok(CATEGORY_RULES.includes(name));
+  // home fragrance and body care categories (2026-12-19)
+  for (const name of ['BAKHOOR AND OUD WOOD', 'BURNERS', 'BODY CARE']) assert.ok(CATEGORY_RULES.includes(name));
+  assert.ok(categoryProblems('ARABIAN PERFUMES', 'BRAND', 'FRAGRANCE', '<p>A 200 ml body spray by Lattafa.</p>').some((t) => t.includes('BODY CARE')));
+  assert.deepEqual(categoryProblems('BODY CARE', 'BRAND', 'FRAGRANCE', '<p>A 200 ml body spray by Lattafa.</p>'), []);
+  assert.ok(categoryProblems('ACCESSORIES', 'OTHER', 'FRAGRANCE', '<p>Bakhoor tablets.</p>').some((t) => t.includes('BAKHOOR AND OUD WOOD')));
+  assert.deepEqual(categoryProblems('BAKHOOR AND OUD WOOD', 'BRAND', 'FRAGRANCE', '<p>Bakhoor tablets.</p>'), []);
+  assert.ok(categoryProblems('ACCESSORIES', 'OTHER', 'ACCESSORY', '<p>Electric bakhoor burner.</p>').some((t) => t.includes('BURNERS')));
+  assert.deepEqual(categoryProblems('BURNERS', 'OTHER', 'ACCESSORY', '<p>Electric bakhoor burner.</p>'), []);
   // the flag reaches the research
   const seen = new Set([normUrl('https://www.fragrantica.com/perfume/Rasasi/Hawas-Ice-89050.html')!]);
   const r = checkResearch(aiAnswer(), { seenUrls: seen, categories: [{ id: 'c2', name: 'OUD ATTAR' }], typedName: 'hawas ice', chosenCategoryId: 'c2' });

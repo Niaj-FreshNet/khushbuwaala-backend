@@ -275,13 +275,14 @@ export const claimProblems = (text: string, kind: Kind | null): string[] => {
  */
 export const CATEGORY_RULES = `Choose the category with these questions, in this order; stop at the first yes:
 1. More than one product sold together (set, combo, sample pack)? -> GIFTS AND PACKAGES
-2. Not worn on skin: empty bottle, roll-on, atomizer, funnel? -> ACCESSORIES. Bakhoor tablets, oud chips, incense? -> BAKHOOR. Burner? -> BURNERS.
-3. A spray (alcohol perfume) in the brand's own bottle? -> ARABIAN PERFUMES (Middle East houses: Lattafa, Armaf, Afnan, Rasasi, Khadlaj, Ahmed Al Maghribi, French Avenue...), DESIGNER PERFUMES (Dior, Chanel, Versace, YSL, Armani...), NICHE PERFUMES (Creed, Xerjoff, Parfums de Marly, Initio...).
-4. An attar or perfume oil in the MAKER'S OWN SEALED bottle (ASQ / Abdul Samad Al Qurashi, Oud Elite, Al Haramain, Ajmal, Swiss Arabian, Surrati, Al Rehab roll-ons, Naseem...)? -> BRAND ATTAR. The same oil poured into the shop's own 3/6/12 ml bottles is NOT a brand attar: go on, and put the maker in "brand".
-5. An oil made to smell like a named perfume? -> INSPIRED PERFUME OIL
-6. 100% natural (only distilled or extracted plant, wood or resin; no aroma chemicals), confirmed by the supplier or the owner's note? -> NATURAL ATTAR. Never guess this: most floral oils, all musks and almost all oud oils are blends. Never use the word "organic".
-7. Main smell oud? -> OUD ATTAR. Musk or kasturi? -> MUSK ATTAR (kasturi is synthetic musk; never claim real deer musk). One flower (kathgolap, hasna hena, beli, bokul, rose, lotus, jasmine, rajanigandha)? -> FLORAL ATTAR
-8. Anything else (mukhallat, amber, Arabian or Indian blends) -> ORIENTAL ATTAR`;
+2. Not worn on skin: empty bottle, roll-on, atomizer, funnel? -> ACCESSORIES. Bakhoor tablets, oud chips, agarwood pieces, incense? -> BAKHOOR AND OUD WOOD. Burner (electric or charcoal), mabkhara, charcoal? -> BURNERS.
+3. A body spray, body mist, deodorant, body lotion, solid or cream musk? -> BODY CARE (even when a perfume house makes it).
+4. A spray (alcohol perfume) in the brand's own bottle? -> ARABIAN PERFUMES (Middle East houses: Lattafa, Armaf, Afnan, Rasasi, Khadlaj, Ahmed Al Maghribi, French Avenue...), DESIGNER PERFUMES (Dior, Chanel, Versace, YSL, Armani...), NICHE PERFUMES (Creed, Xerjoff, Parfums de Marly, Initio...).
+5. An attar or perfume oil in the MAKER'S OWN SEALED bottle (ASQ / Abdul Samad Al Qurashi, Oud Elite, Al Haramain, Ajmal, Swiss Arabian, Surrati, Al Rehab roll-ons, Naseem...)? -> BRAND ATTAR. The same oil poured into the shop's own 3/6/12 ml bottles is NOT a brand attar: go on, and put the maker in "brand".
+6. An oil made to smell like a named perfume? -> INSPIRED PERFUME OIL
+7. 100% natural (only distilled or extracted plant, wood or resin; no aroma chemicals), confirmed by the supplier or the owner's note? -> NATURAL ATTAR. Never guess this: most floral oils, all musks and almost all oud oils are blends. Never use the word "organic".
+8. Main smell oud? -> OUD ATTAR. Musk or kasturi? -> MUSK ATTAR (kasturi is synthetic musk; never claim real deer musk). One flower (kathgolap, hasna hena, beli, bokul, rose, lotus, jasmine, rajanigandha)? -> FLORAL ATTAR
+9. Anything else (mukhallat, amber, Arabian or Indian blends) -> ORIENTAL ATTAR`;
 
 const catIs = (name: string | null | undefined, want: string) => (name ?? '').trim().toUpperCase() === want;
 
@@ -295,7 +296,10 @@ export const categoryProblems = (categoryName: string | null, kind: Kind, produc
   if (name === 'NATURAL ATTAR') p.push('NATURAL ATTAR only if the supplier confirms it is 100% natural, with no aroma chemicals.');
   if (kind === 'GIFT' && name !== 'GIFTS AND PACKAGES') p.push('Sets and combos go in GIFTS AND PACKAGES.');
   if (productType === 'ACCESSORY' && !/ACCESSOR|BAKHOOR|BURNER|GIFT/.test(name)) p.push('This is not worn on skin: use ACCESSORIES (or bakhoor / burners).');
-  if (productType === 'FRAGRANCE' && catIs(categoryName, 'ACCESSORIES')) p.push('ACCESSORIES is for bottles and tools, not for a fragrance.');
+  if (productType === 'FRAGRANCE' && catIs(categoryName, 'ACCESSORIES')) p.push('ACCESSORIES is for bottles and tools, not for a fragrance (bakhoor goes in BAKHOOR AND OUD WOOD).');
+  const said = plainText(text).toLowerCase();
+  if (/\b(body spray|body mist|deodorant|body lotion)\b/.test(said) && name !== 'BODY CARE' && kind !== 'GIFT') p.push('Body sprays, body mists, deodorants and lotions go in BODY CARE.');
+  if (/\b(bakhoor|bukhoor|oud chips|incense)\b/.test(said) && productType === 'ACCESSORY' && !/BAKHOOR|BURNER|GIFT/.test(name)) p.push('Bakhoor, oud chips and incense go in BAKHOOR AND OUD WOOD; burners in BURNERS.');
   if (name === 'BRAND ATTAR') p.push("BRAND ATTAR only if we sell it in the maker's own sealed bottle. Poured into our bottles, it goes by smell (oud, musk, floral...).");
   if (/\borganic\b/.test(plainText(text).toLowerCase())) p.push('It says "organic". We have no organic certificate: remove the word.');
   return p;
